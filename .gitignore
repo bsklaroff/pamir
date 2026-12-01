@@ -1,0 +1,5 @@
+/target/
+
+# Snapshots insta has written and no one has accepted.
+*.pending-snap
+*.snap.new

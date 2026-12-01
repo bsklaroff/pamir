@@ -1,0 +1,16 @@
+# The relay's resolver sockets, which systemd binds in the floor's
+# namespace so that the relay never has to enter it. The address is the
+# first of Pamir's range. Where install picks another range, a drop-in
+# replaces the two Listen lines.
+[Unit]
+Description=Pamir relay's resolver sockets
+Requires=pamir-floor.service
+After=pamir-floor.service
+
+[Socket]
+NetworkNamespacePath=/run/pamir/floor
+ListenDatagram=10.250.0.1:53
+ListenStream=10.250.0.1:53
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,12 @@
+// A second package, which compiles between the two files of the first.
+syntax = "proto3";
+
+package example.node.v1;
+
+import "reference.proto";
+
+// A job, as a node holds it.
+message Job {
+  // The job it was started as.
+  example.v1.Job started = 1;
+}

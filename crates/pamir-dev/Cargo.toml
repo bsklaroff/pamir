@@ -1,0 +1,19 @@
+[package]
+name = "pamir-dev"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+prost-reflect.workspace = true
+protox.workspace = true
+
+[dev-dependencies]
+insta.workspace = true

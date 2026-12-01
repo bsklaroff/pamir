@@ -1,0 +1,24 @@
+// Pamir's API. docs/reference/api.md is generated from the comments in this
+// file.
+syntax = "proto3";
+
+package pamir.v1;
+
+// A stand-in that carries the build from the schema to generated code and
+// reference until the API's calls are written. It is no part of the API.
+service PlaceholderService {
+  // Answers with the message it was sent.
+  rpc Echo(EchoRequest) returns (EchoResponse);
+}
+
+// What Echo is sent.
+message EchoRequest {
+  // The text to send back.
+  string text = 1;
+}
+
+// What Echo answers.
+message EchoResponse {
+  // The text that was sent.
+  string text = 1;
+}

@@ -1,0 +1,4 @@
+# The lints that refuse `unwrap` and `expect` leave tests alone, where a
+# panic is how a test fails.
+allow-expect-in-tests = true
+allow-unwrap-in-tests = true

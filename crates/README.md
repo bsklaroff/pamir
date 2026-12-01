@@ -1,0 +1,52 @@
+# Crates
+
+## [pamir](./pamir)
+
+Pamir's one program on a host. It runs pamird, the relay or the registry, as its first argument
+names, writes their units with `install`, and is otherwise the operator's command, a client of
+pamird's admin socket.
+
+## [pamird](./pamird)
+
+The node service, which joins its control and worker halves.
+
+## [pamir-control](./pamir-control)
+
+The control half of pamird: the API, namespaces and Pamir's config.
+
+## [pamir-worker](./pamir-worker)
+
+The worker half of pamird: pods through containerd, the floor, and the files the relay and the
+registry read.
+
+## [pamir-relay](./pamir-relay)
+
+The relay, which carries every connection to and from pods.
+
+## [pamir-registry](./pamir-registry)
+
+The registry, which serves each namespace's registry over containerd's store.
+
+## [pamir-netshim](./pamir-netshim)
+
+The program in a pod's netshim container.
+
+## [pamir-api](./pamir-api)
+
+The gRPC API, generated from the schema in `proto/`.
+
+## [pamir-wire](./pamir-wire)
+
+The header netshim writes the relay, and the type both read a name as.
+
+## [pamir-files](./pamir-files)
+
+The formats of the files Pamir's services leave for each other under `/run/pamir`.
+
+## [pamir-store](./pamir-store)
+
+The rules pamird and the registry share for writing containerd's image store.
+
+## [pamir-dev](./pamir-dev)
+
+Development commands for the repository, which the `justfile` runs.

@@ -1,0 +1,62 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/bsklaroff/pamir"
+publish = false
+
+[workspace.dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+insta = "1.49.0"
+insta-cmd = "0.7.0"
+pamir-registry = { path = "crates/pamir-registry" }
+pamir-relay = { path = "crates/pamir-relay" }
+pamird = { path = "crates/pamird" }
+prost = "0.14.6"
+prost-reflect = "0.16.5"
+prost-types = "0.14.6"
+protox = "0.10.0"
+tempfile = "3.27.0"
+tonic = "0.14.9"
+tonic-prost = "0.14.9"
+tonic-prost-build = "0.14.9"
+
+# Any warning fails `just lint`, so every level here is "warn".
+[workspace.lints.rust]
+missing_docs = "warn"
+unreachable_pub = "warn"
+unsafe_code = "warn"
+
+[workspace.lints.clippy]
+allow_attributes_without_reason = "warn"
+cast_possible_truncation = "warn"
+cast_possible_wrap = "warn"
+cast_sign_loss = "warn"
+dbg_macro = "warn"
+expect_used = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+ptr_as_ptr = "warn"
+todo = "warn"
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"
+
+# File names and line numbers for backtraces, without the type and
+# variable information only a debugger reads, which is quicker to build.
+[profile.dev]
+debug = "line-tables-only"
+
+# A program that panics ends, and systemd starts it again: it still prints
+# its panic message, and only the unwinding is skipped. The rest spends
+# build time on the size and speed of what runs on every node and in
+# every pod.
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = true

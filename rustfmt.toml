@@ -1,0 +1,4 @@
+# The edition is named for when rustfmt is run on a file by itself, as an
+# editor does, with no manifest to read it from.
+edition = "2024"
+style_edition = "2024"

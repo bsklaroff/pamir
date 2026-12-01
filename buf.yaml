@@ -1,0 +1,12 @@
+# buf checks the schema: its style, a comment on everything a caller sees,
+# and no change that would break a caller of the last release.
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+    - COMMENTS
+breaking:
+  use:
+    - WIRE_JSON

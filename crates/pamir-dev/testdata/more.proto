@@ -1,0 +1,21 @@
+// More of the first package, with names that read like others on the page.
+syntax = "proto3";
+
+package example.v1;
+
+import "node.proto";
+import "reference.proto";
+
+// Reads as the label inside StartRequest does, and as the call Logs does.
+message StartRequestLabel {
+  // A node's record of a job, which is named as this package's is.
+  example.node.v1.Job job = 1;
+  // What it printed.
+  Logs logs = 2;
+}
+
+// What a job printed.
+message Logs {
+  // Each line.
+  repeated LogLine lines = 1;
+}

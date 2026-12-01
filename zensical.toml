@@ -1,0 +1,8 @@
+# The site Zensical builds from docs/, Pamir's public documentation.
+[project]
+site_name = "Pamir"
+site_description = "A small, fast, security-minded container orchestrator"
+site_dir = "target/site"
+
+[project.theme]
+features = ["navigation.indexes"]

@@ -1,0 +1,8 @@
+# typos leaves hidden files alone unless it is told otherwise, and the ones
+# here hold comments as any other file does. git's own directory is left out.
+#
+# typos checks no `Cargo.toml`, `pyproject.toml` or `_typos.toml`, whatever
+# is set here: each may hold its config, and so the words it is told to allow.
+[files]
+ignore-hidden = false
+extend-exclude = [".git/"]

@@ -1,0 +1,23 @@
+# Makes the floor's network namespace once at boot, and puts the
+# resolver's address on its loopback, without which the relay's socket
+# unit fails to bind. It is ordered before sockets.target with no default
+# dependencies: behind an ordinary unit the socket would be in an ordering
+# cycle, which systemd breaks without reporting it. Restarting it restarts
+# the relay and pamird with it, so an upgrade leaves it running.
+[Unit]
+Description=Pamir floor namespace
+DefaultDependencies=no
+After=local-fs.target
+Before=sockets.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/pamir daemon floor-init
+# Every service is the one program, so each is given its own name in the
+# journal.
+SyslogIdentifier=pamir-floor
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,63 @@
+// A schema with one of everything the reference renders.
+syntax = "proto3";
+
+package example.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Runs jobs.
+//
+// A second paragraph about the service.
+service JobService {
+  // Starts a job.
+  rpc Start(StartRequest) returns (Job);
+  // Follows what a job prints.
+  rpc Logs(LogsRequest) returns (stream LogLine);
+  // Talks to a job as it runs.
+  rpc Attach(stream LogLine) returns (stream LogLine);
+}
+
+// What Start is sent.
+message StartRequest {
+  // The command, | and its arguments.
+  repeated string argv = 1;
+  // The job's environment.
+  map<string, string> environment = 2;
+  // When it may start,
+  // at the earliest.
+  google.protobuf.Timestamp not_before = 3;
+  // Where the job runs.
+  oneof placement {
+    // The node to run on.
+    string node = 4;
+    // A label a node must carry.
+    Label label = 5;
+  }
+
+  // A name and its value.
+  message Label {
+    string name = 1;
+  }
+}
+
+// A job.
+message Job {
+  // How far along it is.
+  Phase phase = 1;
+  // Where it was asked to run.
+  StartRequest.Label label = 2;
+}
+
+message LogsRequest {}
+
+// A line a job printed, kept under `logs/<job>` as <job>/<stream>.
+message LogLine {
+  bytes line = 1;
+}
+
+// How far along a job is.
+enum Phase {
+  // Not said.
+  PHASE_UNSPECIFIED = 0;
+  PHASE_RUNNING = 1;
+}

@@ -1,0 +1,22 @@
+[package]
+name = "pamir"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+clap.workspace = true
+pamir-registry.workspace = true
+pamir-relay.workspace = true
+pamird.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+insta-cmd.workspace = true
+tempfile.workspace = true

@@ -1,0 +1,40 @@
+# The registry needs root's name to open containerd's socket and none of
+# root's powers, so it is root with an empty bounding set and no network.
+# It writes only where it binds each namespace's socket, and can change
+# nothing else of pamird's under /run/pamir. It starts after the floor's
+# unit, which makes that directory, and wants it without requiring it: a
+# restart of the floor's unit is no reason to end a push.
+[Unit]
+Description=Pamir registry
+Wants=pamir-floor.service
+After=pamir-floor.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/pamir registry
+# Every service is the one program, so each is given its own name in the
+# journal.
+SyslogIdentifier=pamir-registry
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+WatchdogSec=10
+Restart=always
+RestartSec=100ms
+RestartSteps=5
+RestartMaxDelaySec=5
+LimitMEMLOCK=infinity
+OOMScoreAdjust=-999
+TasksMax=16
+ProtectSystem=strict
+ReadWritePaths=/run/pamir/ns
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

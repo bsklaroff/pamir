@@ -1,0 +1,27 @@
+# pamird mounts, makes namespaces and speaks netlink, which is what the
+# settings that confine the other two units refuse, so it takes few of
+# them. Its tasks have no cap, as Docker's daemon has none. A pod's
+# processes are not among them: its shim runs in containerd's unit.
+[Unit]
+Description=Pamir node service
+Requires=pamir-floor.service
+After=pamir-floor.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/pamir daemon
+# Every service is the one program, so each is given its own name in the
+# journal.
+SyslogIdentifier=pamird
+WatchdogSec=10
+Restart=always
+RestartSec=100ms
+RestartSteps=5
+RestartMaxDelaySec=5
+LimitMEMLOCK=infinity
+OOMScoreAdjust=-999
+TasksMax=infinity
+
+[Install]
+WantedBy=multi-user.target

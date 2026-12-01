@@ -1,0 +1,5 @@
+# A test over two seconds is reported as slow, and needs a reason a reader
+# can see (AGENTS.md). One still running after a minute is taken for hung
+# and ended, so that it fails alone and does not hold up the run.
+[profile.default]
+slow-timeout = { period = "2s", terminate-after = 30 }

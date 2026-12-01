@@ -1,0 +1,44 @@
+# The relay reads a header from every pod, none of them trusted, so it is
+# a user of its own with one capability, which exempts it from the
+# kernel's allowance of pipes for a user.
+[Unit]
+Description=Pamir relay
+Requires=pamir-relay.socket
+After=pamir-relay.socket
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/pamir relay
+# Every service is the one program, so each is given its own name in the
+# journal.
+SyslogIdentifier=pamir-relay
+User=pamir-relay
+Group=pamir-relay
+AmbientCapabilities=CAP_SYS_RESOURCE
+CapabilityBoundingSet=CAP_SYS_RESOURCE
+NoNewPrivileges=yes
+WatchdogSec=10
+Restart=always
+RestartSec=100ms
+RestartSteps=5
+RestartMaxDelaySec=5
+LimitMEMLOCK=infinity
+LimitNOFILE=1048576
+OOMScoreAdjust=-999
+TasksMax=16
+ProtectSystem=strict
+ReadWritePaths=/run/pamir
+# systemd makes the relay's own directory, for what containers print, and
+# leaves it writable. Named as a path that may be missing, it would stop
+# the relay from starting.
+StateDirectory=pamir/logs
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

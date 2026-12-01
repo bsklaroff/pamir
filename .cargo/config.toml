@@ -1,0 +1,6 @@
+# Cargo chooses no version of a dependency that has been out for less than a
+# week, so that a release that was a mistake or an attack is found by
+# someone else first. It refuses one that is asked for, and leaves alone
+# one the lockfile already holds.
+[registry]
+global-min-publish-age = "7 days"
