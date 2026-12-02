@@ -1,0 +1,2805 @@
+[
+  {
+    "name": "an OCI manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "oci-manifest.json",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 1469
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+          "size": 3208942
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f",
+          "size": 512
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+        "containerd.io/gc.ref.content.l.1": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f"
+      }
+    }
+  },
+  {
+    "name": "an OCI index",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "file": "oci-index.json",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:5861314d7fccb39c2192173240eab44fa35ca66426201ca2acd0630a6258dd51",
+          "size": 1049,
+          "platform": {
+            "os": "linux",
+            "architecture": "amd64"
+          }
+        },
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:f69162950f235e3cdbbad33f1f912d1a504be90d8a37d002c735d6f3e3882265",
+          "size": 1049,
+          "platform": {
+            "os": "linux",
+            "architecture": "arm64",
+            "variant": "v8"
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.m.0": "sha256:5861314d7fccb39c2192173240eab44fa35ca66426201ca2acd0630a6258dd51",
+        "containerd.io/gc.ref.content.m.1": "sha256:f69162950f235e3cdbbad33f1f912d1a504be90d8a37d002c735d6f3e3882265"
+      }
+    }
+  },
+  {
+    "name": "a Docker manifest",
+    "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+    "file": "docker-manifest.json",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.docker.container.image.v1+json",
+          "digest": "sha256:490144a198556e3191a2acb24bd03389796a9f359ffb0b8a35ad099548d9a4a7",
+          "size": 1457
+        },
+        {
+          "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip",
+          "digest": "sha256:3ece0b4cb452a6cb68d842a599d3abe4268a00533eb4d8e726179836eaf358bd",
+          "size": 2152262
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:490144a198556e3191a2acb24bd03389796a9f359ffb0b8a35ad099548d9a4a7",
+        "containerd.io/gc.ref.content.l.0": "sha256:3ece0b4cb452a6cb68d842a599d3abe4268a00533eb4d8e726179836eaf358bd"
+      }
+    }
+  },
+  {
+    "name": "a Docker manifest list",
+    "mediaType": "application/vnd.docker.distribution.manifest.list.v2+json",
+    "file": "docker-manifest-list.json",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "digest": "sha256:047eedb2cd523c3cc1c206dcf167aa9f5f5c80a7a6644eb6b1855c0b22425a50",
+          "size": 527,
+          "platform": {
+            "os": "linux",
+            "architecture": "amd64"
+          }
+        },
+        {
+          "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "digest": "sha256:227f475c99358824b2cd3654f5b656b716f7c7df700c8a56c2eb6c7df9bcc8e7",
+          "size": 527,
+          "platform": {
+            "os": "windows",
+            "architecture": "amd64"
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.m.0": "sha256:047eedb2cd523c3cc1c206dcf167aa9f5f5c80a7a6644eb6b1855c0b22425a50",
+        "containerd.io/gc.ref.content.m.1": "sha256:227f475c99358824b2cd3654f5b656b716f7c7df700c8a56c2eb6c7df9bcc8e7"
+      }
+    }
+  },
+  {
+    "name": "a manifest with no mediaType",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "no-media-type.json",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 1469
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910"
+      }
+    }
+  },
+  {
+    "name": "an index with no manifests",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "file": "empty-index.json",
+    "accept": true,
+    "answer": {
+      "blobs": []
+    }
+  },
+  {
+    "name": "a manifest whose layers are null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "null-layers.json",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 1469
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910"
+      }
+    }
+  },
+  {
+    "name": "a manifest list whose manifests are null",
+    "mediaType": "application/vnd.docker.distribution.manifest.list.v2+json",
+    "file": "null-manifests.json",
+    "accept": true,
+    "answer": {
+      "blobs": []
+    }
+  },
+  {
+    "name": "a manifest naming a SHA-512 layer",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "sha512-layer.json",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 1469
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha512:0eca5fa47b465ac02c5b048469e615d9bfb43fee2c0516fb06dd0529de61fec9fb20f09db019f807286b82103b3e059be8ce9409f4054448d5d203114f51febc",
+          "size": 3208942
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha512:0eca5fa47b465ac02c5b048469e615d9bfb43fee2c0516fb06dd0529de61fec9fb20f09db019f807286b82103b3e059be8ce9409f4054448d5d203114f51febc"
+      }
+    }
+  },
+  {
+    "name": "an artifact manifest's mediaType in an OCI manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "artifact-media-type.json",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 1469
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+          "size": 3208942
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f",
+          "size": 512
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+        "containerd.io/gc.ref.content.l.1": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f"
+      }
+    }
+  },
+  {
+    "name": "a manifest with the fields of both forms",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "both-forms.json",
+    "answer": {
+      "refused": "children: invalid desc sha256:e2a6921973573ef0922d2c64b1b1a6b270a34528f7aebd15a2ca67deaba5c770: media-type: expected manifest but found index (application/vnd.oci.image.manifest.v1+json)"
+    }
+  },
+  {
+    "name": "an index with the fields of both forms",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "file": "both-forms.json",
+    "answer": {
+      "refused": "children: invalid desc sha256:e2a6921973573ef0922d2c64b1b1a6b270a34528f7aebd15a2ca67deaba5c770: media-type: expected index but found manifest (application/vnd.oci.image.index.v1+json)"
+    }
+  },
+  {
+    "name": "a config written as an array",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "config-as-array.json",
+    "answer": {
+      "refused": "json: cannot unmarshal array into Go struct field Manifest.config of type v1.Descriptor"
+    }
+  },
+  {
+    "name": "an index with null config and layers",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "file": "index-with-null-config.json",
+    "answer": {
+      "refused": "children: invalid desc sha256:213deae1afbc27cea275f41db1b101ad970b223f28d98103fb4717f2cab3adfd: media-type: expected index but found manifest (application/vnd.oci.image.index.v1+json)"
+    }
+  },
+  {
+    "name": "a manifest with null manifests",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "manifest-with-null-manifests.json",
+    "answer": {
+      "refused": "children: invalid desc sha256:7ae01b6cb07abdd64742fb823901c1847fdafd9ee6af8546409202cdb4e95fbe: media-type: expected manifest but found index (application/vnd.oci.image.manifest.v1+json)"
+    }
+  },
+  {
+    "name": "an index's mediaType in a manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "index-media-type-in-manifest.json",
+    "answer": {
+      "refused": "children: invalid desc sha256:cd4f704b6690494fa7d143aa7caba8ef56cb9d9b30305fc8aa2074110f45a033: media-type: expected manifest but found index (application/vnd.oci.image.manifest.v1+json)"
+    }
+  },
+  {
+    "name": "HTML",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "html.json",
+    "answer": {
+      "refused": "children: invalid desc sha256:3d0b6f5e309df8fce8815f908dd6821b0496cf43cd9fb4ff7ea9c0ce74770826: invalid character '<' looking for beginning of value"
+    }
+  },
+  {
+    "name": "a manifest whose config is null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "null-config.json",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": ""
+      }
+    }
+  },
+  {
+    "name": "layers and Layers in one manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "layers-in-two-cases.json",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 1469
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+          "size": 3208942
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f",
+          "size": 512
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+        "containerd.io/gc.ref.content.l.1": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f"
+      }
+    }
+  },
+  {
+    "name": "a manifest of schema 1",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "schema-1.json",
+    "answer": {
+      "refused": "children: invalid desc sha256:4595d97041ed126d75c0a44e2acd162397d002b7b6ae113a510e8a37142e794a: media-type: schema 1 not supported"
+    }
+  },
+  {
+    "name": "a manifest whose fsLayers are null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "null-fs-layers.json",
+    "answer": {
+      "refused": "children: invalid desc sha256:321921da6c6ad3f093edaaa3e3023cd1985719c3672a2923f0a7c53360a635ea: media-type: schema 1 not supported"
+    }
+  },
+  {
+    "name": "a size above an int64",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "size-over-int64.json",
+    "answer": {
+      "refused": "json: cannot unmarshal number 9223372036854775808 into Go struct field Manifest.config.size of type int64"
+    }
+  },
+  {
+    "name": "a manifest nested 128 levels deep",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "nesting-128.json",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 1469
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+          "size": 3208942
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f",
+          "size": 512
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+        "containerd.io/gc.ref.content.l.1": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f"
+      }
+    }
+  },
+  {
+    "name": "a manifest nested 129 levels deep",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "nesting-129.json",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 1469
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+          "size": 3208942
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f",
+          "size": 512
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha256:3ef3bd6c80bd7c673acc76fde924749be5cb8c7553fd17c2c3979f37a754f75b",
+        "containerd.io/gc.ref.content.l.1": "sha256:54db133a109fd7f0d6eb72da16df1af078f2bf86e917ae3c780a13d811d6aa6f"
+      }
+    }
+  },
+  {
+    "name": "a manifest nested deeper than Go takes",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "file": "nesting-10001.json",
+    "answer": {
+      "refused": "children: invalid desc sha256:10d916095833dcff844fa271cbefea55152567ef24468db703f7116d3eb555ff: exceeded max depth"
+    }
+  },
+  {
+    "name": "an empty object as a manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": ""
+      }
+    }
+  },
+  {
+    "name": "an empty object as an index",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{}",
+    "answer": {
+      "blobs": []
+    }
+  },
+  {
+    "name": "null as a manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "null",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": ""
+      }
+    }
+  },
+  {
+    "name": "null as an index",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "null",
+    "answer": {
+      "blobs": []
+    }
+  },
+  {
+    "name": "an array as a manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "[]",
+    "answer": {
+      "refused": "children: invalid desc sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945: json: cannot unmarshal array into Go value of type images.unknownDocument"
+    }
+  },
+  {
+    "name": "a string as a manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "\"manifest\"",
+    "answer": {
+      "refused": "children: invalid desc sha256:6af63d73c1c48f3b42b6e926fb67507cfe1ca255e96c7cf120a1cea4d23622e4: json: cannot unmarshal string into Go value of type images.unknownDocument"
+    }
+  },
+  {
+    "name": "a manifest with no config",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "",
+          "size": 0
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 11
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "",
+        "containerd.io/gc.ref.content.l.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    }
+  },
+  {
+    "name": "a manifest with no layers",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7}}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a manifest with empty manifests",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"manifests\":[]}",
+    "answer": {
+      "refused": "children: invalid desc sha256:127b7421e66f2eff914d9b414d209ada626d01d6029879be98bc44ea1d1d1f72: media-type: expected manifest but found index (application/vnd.oci.image.manifest.v1+json)"
+    }
+  },
+  {
+    "name": "an index with an empty config",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[],\"config\":{}}",
+    "answer": {
+      "refused": "children: invalid desc sha256:29bc9f8e6d3f630d7090b738261ff06c9a7c49d80a01896546f098ccb6a6e8b6: media-type: expected index but found manifest (application/vnd.oci.image.index.v1+json)"
+    }
+  },
+  {
+    "name": "an index with empty layers",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[],\"layers\":[]}",
+    "answer": {
+      "refused": "children: invalid desc sha256:41593c9e7b26d6be94aaf498ded51696f2b8ba9849b6cd2f5af41ac1b5100fe2: media-type: expected index but found manifest (application/vnd.oci.image.index.v1+json)"
+    }
+  },
+  {
+    "name": "a manifest naming an unknown mediaType",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"mediaType\":\"application/x-pamir\"}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 11
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 12
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "containerd.io/gc.ref.content.l.1": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  },
+  {
+    "name": "a Docker manifest naming the OCI index's mediaType",
+    "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"mediaType\":\"application/vnd.oci.image.index.v1+json\"}",
+    "answer": {
+      "refused": "children: invalid desc sha256:35c3e4ff357986631bdb6868640913a8e9844d59b8ca97bfea8c3a939ff976cf: media-type: expected manifest but found index (application/vnd.docker.distribution.manifest.v2+json)"
+    }
+  },
+  {
+    "name": "an index naming the Docker manifest's mediaType",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[],\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\"}",
+    "answer": {
+      "refused": "children: invalid desc sha256:00c440b72c9eeee822b0a823b1266df1a77448e4f26caf785ac2c4761bcc733c: media-type: expected index but found manifest (application/vnd.oci.image.index.v1+json)"
+    }
+  },
+  {
+    "name": "a manifest whose mediaType is a number",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"mediaType\":2}",
+    "answer": {
+      "refused": "children: invalid desc sha256:1ea9f5b00513a031caa3a11f12b2ff1c964e137222d11d49dcd076b6290c0e19: json: cannot unmarshal number into Go struct field unknownDocument.mediaType of type string"
+    }
+  },
+  {
+    "name": "a manifest whose mediaType is null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"mediaType\":null}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 11
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 12
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "containerd.io/gc.ref.content.l.1": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  },
+  {
+    "name": "fsLayers as an empty list",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"fsLayers\":[]}",
+    "answer": {
+      "refused": "children: invalid desc sha256:34dd5523b98cf12142516b5060082d32961db7d54d0ecb82793fb96167d7cad3: media-type: schema 1 not supported"
+    }
+  },
+  {
+    "name": "FSLayers in another case",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"FSLayers\":[]}",
+    "answer": {
+      "refused": "children: invalid desc sha256:790d7466855d3b0c9b3164b2cab97cd69e60065a10fdbedd70250a835fea3d64: media-type: schema 1 not supported"
+    }
+  },
+  {
+    "name": "manifests in another case in a manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"Manifests\":null}",
+    "answer": {
+      "refused": "children: invalid desc sha256:92df16c7c72dbc1c72b64c3aee02f963731220ae5e0ebbe98d00ee7a74279d22: media-type: expected manifest but found index (application/vnd.oci.image.manifest.v1+json)"
+    }
+  },
+  {
+    "name": "LAYERS in capitals",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"LAYERS\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 11
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    }
+  },
+  {
+    "name": "size with a long s",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ſize\":5},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 5
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "Layers before layers",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"Layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11}],\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 12
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.0": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  },
+  {
+    "name": "an unknown field of any value",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[],\"x\":{\"y\":[1,true,null,\"z\",{}]},\"y\":-1.5e300}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a repeated config is merged",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":1},\"config\":{\"size\":2,\"mediaType\":\"m\"},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "m",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 2
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a repeated mediaType, the last null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mediaType\":\"first\",\"mediaType\":null},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "first",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a shorter layers then a longer one",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"digest\":\"d0\",\"size\":1,\"mediaType\":\"m0\"},{\"digest\":\"d1\",\"size\":2}],\"layers\":[{\"size\":5}],\"layers\":[{},{\"mediaType\":\"m1\"}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "m0",
+          "digest": "d0",
+          "size": 5
+        },
+        {
+          "mediaType": "m1",
+          "digest": "d1",
+          "size": 2
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "d0",
+        "containerd.io/gc.ref.content.1": "d1",
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "layers then an empty layers",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11}],\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "layers then null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11}],\"layers\":null}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a repeated platform is merged",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"platform\":{\"os\":\"linux\"},\"platform\":{\"architecture\":\"amd64\"}}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0,
+          "platform": {
+            "os": "linux",
+            "architecture": "amd64"
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a platform then null",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"platform\":{\"os\":\"linux\"},\"platform\":null}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "repeated annotations are merged",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"annotations\":{\"a\":\"1\",\"b\":\"2\"},\"annotations\":{\"b\":\"3\"}},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0,
+          "annotations": {
+            "a": "1",
+            "b": "3"
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "annotations then null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"annotations\":{\"a\":\"1\"},\"annotations\":null},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "an annotation that is null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"annotations\":{\"a\":null}},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0,
+          "annotations": {
+            "a": ""
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a size as a string",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":\"7\"},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Manifest.config.size of type int64"
+    }
+  },
+  {
+    "name": "a size with a fraction",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7.0},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number 7.0 into Go struct field Manifest.config.size of type int64"
+    }
+  },
+  {
+    "name": "a size with an exponent",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7e2},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number 7e2 into Go struct field Manifest.config.size of type int64"
+    }
+  },
+  {
+    "name": "a negative size",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":-7},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": -7
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a size of minus zero",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":-0},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "the largest int64 size",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":9223372036854775807},\"layers\":[]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 9223372036854775807
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a size that is null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":null},\"layers\":[]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a digest as a number",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":7},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Manifest.config.digest of type digest.Digest"
+    }
+  },
+  {
+    "name": "a digest that is no digest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"not a digest\"},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "not a digest",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "not a digest"
+      }
+    }
+  },
+  {
+    "name": "an annotation as a number",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"annotations\":{\"a\":1}},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Manifest.config.annotations.a of type string"
+    }
+  },
+  {
+    "name": "annotations as an array",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"annotations\":[]},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal array into Go struct field Manifest.config.annotations of type map[string]string"
+    }
+  },
+  {
+    "name": "urls as a string",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"urls\":\"https://example.com\"},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Manifest.config.urls of type []string"
+    }
+  },
+  {
+    "name": "urls of strings",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"urls\":[\"https://example.com\"]},\"layers\":[]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "data in base64",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"data\":\"QUJD\"},\"layers\":[]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "data in base64 across lines",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"data\":\"QU\\nJD\\r\\n\"},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "data in base64 with no padding",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"data\":\"QUI\"},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Manifest.config.data of type []uint8: illegal base64 data at input byte 0"
+    }
+  },
+  {
+    "name": "data in base64 padded",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"data\":\"QUI=\"},\"layers\":[]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "data that is no base64",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"data\":\"not base64!\"},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Manifest.config.data of type []uint8: illegal base64 data at input byte 3"
+    }
+  },
+  {
+    "name": "data as bytes",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"data\":[65,66]},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "data as a byte too large",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"data\":[65,256]},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number 256 into Manifest.config.data.1 of type uint8"
+    }
+  },
+  {
+    "name": "data as a negative byte",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"data\":[-1]},\"layers\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number -1 into Manifest.config.data.0 of type uint8"
+    }
+  },
+  {
+    "name": "a platform as a string",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"platform\":\"linux/amd64\"}]}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Index.manifests.0.platform of type v1.Platform"
+    }
+  },
+  {
+    "name": "a platform with no architecture",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"platform\":{\"os\":\"linux\"}}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0,
+          "platform": {
+            "os": "linux",
+            "architecture": ""
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a platform's os.features of strings",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"platform\":{\"os.features\":[\"a\"]}}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0,
+          "platform": {
+            "os": "",
+            "architecture": "",
+            "osFeatures": [
+              "a"
+            ]
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a platform's os.features as a string",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"platform\":{\"os.features\":\"a\"}}]}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Index.manifests.0.platform.os.features of type []string"
+    }
+  },
+  {
+    "name": "a subject as an array",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"subject\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal array into Go struct field Manifest.subject of type v1.Descriptor"
+    }
+  },
+  {
+    "name": "a subject that is null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"subject\":null}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 11
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 12
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "containerd.io/gc.ref.content.l.1": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  },
+  {
+    "name": "a schemaVersion as a string",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"schemaVersion\":\"2\"}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Manifest.schemaVersion of type int"
+    }
+  },
+  {
+    "name": "a schemaVersion with a fraction",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"schemaVersion\":2.5}",
+    "answer": {
+      "refused": "json: cannot unmarshal number 2.5 into Go struct field Manifest.schemaVersion of type int"
+    }
+  },
+  {
+    "name": "an artifactType as a number",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}],\"artifactType\":1}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Manifest.artifactType of type string"
+    }
+  },
+  {
+    "name": "layers as an object",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":{}}",
+    "answer": {
+      "refused": "json: cannot unmarshal object into Go struct field Manifest.layers of type []v1.Descriptor"
+    }
+  },
+  {
+    "name": "a layer as a string",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"]}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Manifest.layers.0 of type v1.Descriptor"
+    }
+  },
+  {
+    "name": "a layer that is null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[null]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "",
+          "digest": "",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "",
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "nothing",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "",
+    "answer": {
+      "refused": "children: invalid desc sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855: unexpected end of JSON input"
+    }
+  },
+  {
+    "name": "whitespace around the object",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": " \t\r\n{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}]}\n ",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 11
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 12
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "containerd.io/gc.ref.content.l.1": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  },
+  {
+    "name": "text after the object",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}]} x",
+    "answer": {
+      "refused": "children: invalid desc sha256:89f2b7788542b326e063987c9774dbfa3db3f70891a4ecb9305218c648bae618: invalid character 'x' after top-level value"
+    }
+  },
+  {
+    "name": "a second object after the first",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}]}{}",
+    "answer": {
+      "refused": "children: invalid desc sha256:360224dcdb1d4c2768ef7900f9943b8c44c31b8b5db5da18e912ecd7e6c97147: invalid character '{' after top-level value"
+    }
+  },
+  {
+    "name": "a byte order mark",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "﻿{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}]}",
+    "answer": {
+      "refused": "children: invalid desc sha256:10f03e4483bfba00edc62f5b184fec057c74bcaff219781d2d4a57c950e95013: invalid character '\\ufeff' looking for beginning of value"
+    }
+  },
+  {
+    "name": "a trailing comma",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[],}",
+    "answer": {
+      "refused": "children: invalid desc sha256:d984d45465920a2e3f6366bcf680518fb7e11247b83697f353ab5621bd8143ff: invalid character '}' looking for beginning of object key string"
+    }
+  },
+  {
+    "name": "a control character in a string",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mediaType\":\"a\tb\"},\"layers\":[]}",
+    "answer": {
+      "refused": "children: invalid desc sha256:80cfa1e8ad193ccce8d3304dde1e66cd3aa9055f4f5e401121099a93623d8242: invalid character '\\t' in string"
+    }
+  },
+  {
+    "name": "an escaped single quote",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mediaType\":\"a\\'b\"},\"layers\":[]}",
+    "answer": {
+      "refused": "children: invalid desc sha256:e3474b696d421a97b6aa474b4dcd21ece895030ae07503f738da9bc41ed49836: invalid escape sequence `\\'` in string"
+    }
+  },
+  {
+    "name": "escapes in a string",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mediaType\":\"\\u00e9\\/\\\"\\\\\\b\\f\\n\\r\\t\"},\"layers\":[]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "é/\"\\\b\f\n\r\t",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a surrogate pair",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mediaType\":\"\\ud83d\\ude00\"},\"layers\":[]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "😀",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a surrogate alone",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mediaType\":\"\\ud800x\"},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "�x",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a surrogate then a letter",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mediaType\":\"\\ud800\\u0041\"},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "�A",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a low surrogate first",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mediaType\":\"\\udc00\\ud800\"},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "��",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a number with a leading zero",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":07},\"layers\":[]}",
+    "answer": {
+      "refused": "children: invalid desc sha256:1fc8f0f3e23dcc89b41f18f185516b4880e49dfd482057ee27a79af8d5b977a8: invalid character '7' after object key:value pair"
+    }
+  },
+  {
+    "name": "true in capitals",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[],\"x\":TRUE}",
+    "answer": {
+      "refused": "children: invalid desc sha256:dffb53081fbe1e09f14a75b8319fc11c658aa8edae4231fedc3fd797e0ada5fb: invalid character 'T' looking for beginning of value"
+    }
+  },
+  {
+    "name": "bytes that are not UTF-8 in a digest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "hex": "7b22636f6e666967223a7b22646967657374223a227368613235363afffe6162e282227d2c226c6179657273223a5b5d7d",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:��ab��",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:��ab��"
+      }
+    }
+  },
+  {
+    "name": "bytes that are not UTF-8 in a key",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "hex": "7b22636f6e666967223a7b226d6564696154797065223a226170706c69636174696f6e2f766e642e6f63692e696d6167652e636f6e6669672e76312b6a736f6e222c22646967657374223a227368613235363a61616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161222c2273697a65223a377d2c226c6179ff657273223a5b5d7d",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a UTF-8 surrogate in a string",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "hex": "7b22636f6e666967223a7b226d6564696154797065223a22eda080227d2c226c6179657273223a5b5d7d",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "���",
+          "digest": "",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": ""
+      }
+    }
+  },
+  {
+    "name": "an overlong encoding in a string",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "hex": "7b22636f6e666967223a7b226d6564696154797065223a22c0af227d2c226c6179657273223a5b5d7d",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "��",
+          "digest": "",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": ""
+      }
+    }
+  },
+  {
+    "name": "a manifest's config and layers",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":11},{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+zstd\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":12}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 11
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+zstd",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 12
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "containerd.io/gc.ref.content.l.1": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  },
+  {
+    "name": "two configs",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.config1": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a layer of a media type containerd does not know",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/x-pamir\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},{\"mediaType\":\"application/x-other\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/x-pamir",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 0
+        },
+        {
+          "mediaType": "application/x-other",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "containerd.io/gc.ref.content.1": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "Docker layers with suffixes",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":7},\"layers\":[{\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip+encrypted\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},{\"mediaType\":\"application/vnd.erofs.layer.v1\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 7
+        },
+        {
+          "mediaType": "application/vnd.docker.image.rootfs.diff.tar.gzip+encrypted",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 0
+        },
+        {
+          "mediaType": "application/vnd.erofs.layer.v1",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "containerd.io/gc.ref.content.l.1": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  },
+  {
+    "name": "an index of a manifest and an index",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},{\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        },
+        {
+          "mediaType": "application/vnd.oci.image.index.v1+json",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 0
+        },
+        {
+          "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "containerd.io/gc.ref.content.m.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.m.1": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  },
+  {
+    "name": "a referrer",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"annotations\":{\"io.containerd.manifest.subject\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0,
+          "annotations": {
+            "io.containerd.manifest.subject": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.referrer.sha256.aaaaaaaaaaaa": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a referrer whose digest is short",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:abc\",\"annotations\":{\"io.containerd.manifest.subject\":\"x\"}}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:abc",
+          "size": 0,
+          "annotations": {
+            "io.containerd.manifest.subject": "x"
+          }
+        }
+      ],
+      "labelsRefused": "runtime error: slice bounds out of range [:12] with length 3"
+    }
+  },
+  {
+    "name": "a referrer whose digest has no algorithm",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"abcdefabcdefabcdef\",\"annotations\":{\"io.containerd.manifest.subject\":\"x\"}}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "abcdefabcdefabcdef",
+          "size": 0,
+          "annotations": {
+            "io.containerd.manifest.subject": "x"
+          }
+        }
+      ],
+      "labelsRefused": "no ':' separator in digest \"abcdefabcdefabcdef\""
+    }
+  },
+  {
+    "name": "a config as a builder writes it",
+    "file": "image-config.json",
+    "accept": true,
+    "answer": {
+      "diffIds": [
+        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ]
+    }
+  },
+  {
+    "name": "a config nested 129 levels deep",
+    "file": "nesting-129-config.json",
+    "answer": {
+      "diffIds": [
+        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ]
+    }
+  },
+  {
+    "name": "a config with no rootfs",
+    "text": "{\"architecture\":\"amd64\"}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a config with null diff ids",
+    "text": "{\"rootfs\":{\"diff_ids\":null}}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "diff ids in another case",
+    "text": "{\"rootfs\":{\"Diff_IDs\":[\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]}}",
+    "answer": {
+      "diffIds": [
+        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    }
+  },
+  {
+    "name": "diff ids with a long s",
+    "text": "{\"rootfs\":{\"diff_idſ\":[\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]}}",
+    "answer": {
+      "diffIds": [
+        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    }
+  },
+  {
+    "name": "repeated diff ids",
+    "text": "{\"rootfs\":{\"diff_ids\":[\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"],\"diff_ids\":[\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"]}}",
+    "answer": {
+      "diffIds": [
+        "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      ]
+    }
+  },
+  {
+    "name": "a diff id that is no digest",
+    "text": "{\"rootfs\":{\"diff_ids\":[\"layer one\"]}}",
+    "answer": {
+      "diffIds": [
+        "layer one"
+      ]
+    }
+  },
+  {
+    "name": "a diff id as a number",
+    "text": "{\"rootfs\":{\"diff_ids\":[1]}}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Image.rootfs.diff_ids.0 of type digest.Digest"
+    }
+  },
+  {
+    "name": "null as a config",
+    "text": "null",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "an array as a config",
+    "text": "[]",
+    "answer": {
+      "refused": "json: cannot unmarshal array into Go value of type v1.Image"
+    }
+  },
+  {
+    "name": "a creation time",
+    "text": "{\"created\":\"2006-01-02T15:04:05Z\",\"rootfs\":{\"diff_ids\":[]}}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a creation time with a fraction",
+    "text": "{\"created\":\"2006-01-02T15:04:05.123456789123Z\"}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a creation time with a comma",
+    "text": "{\"created\":\"2006-01-02T15:04:05,5Z\"}",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a creation time with an hour of one digit",
+    "text": "{\"created\":\"2006-01-02T1:04:05Z\"}",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a creation time with an offset",
+    "text": "{\"created\":\"2006-01-02T15:04:05-07:00\"}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a creation time with an offset of 24 hours",
+    "text": "{\"created\":\"2006-01-02T15:04:05+24:00\"}",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a creation time with an offset of 25 hours",
+    "text": "{\"created\":\"2006-01-02T15:04:05+25:00\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T15:04:05+25:00\": time zone offset hour out of range"
+    }
+  },
+  {
+    "name": "a creation time with an offset of 60 minutes",
+    "text": "{\"created\":\"2006-01-02T15:04:05+01:60\"}",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a creation time with an offset of 61 minutes",
+    "text": "{\"created\":\"2006-01-02T15:04:05+01:61\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T15:04:05+01:61\": time zone offset minute out of range"
+    }
+  },
+  {
+    "name": "a creation time with no offset",
+    "text": "{\"created\":\"2006-01-02T15:04:05\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T15:04:05\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"\" as \"Z07:00\""
+    }
+  },
+  {
+    "name": "a creation time with a small t",
+    "text": "{\"created\":\"2006-01-02t15:04:05Z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02t15:04:05Z\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"t15:04:05Z\" as \"T\""
+    }
+  },
+  {
+    "name": "a creation time with a small z",
+    "text": "{\"created\":\"2006-01-02T15:04:05z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T15:04:05z\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"z\" as \"Z07:00\""
+    }
+  },
+  {
+    "name": "a creation time on 29 February of a leap year",
+    "text": "{\"created\":\"2004-02-29T00:00:00Z\"}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a creation time on 29 February of 1900",
+    "text": "{\"created\":\"1900-02-29T00:00:00Z\"}",
+    "answer": {
+      "refused": "parsing time \"1900-02-29T00:00:00Z\": day out of range"
+    }
+  },
+  {
+    "name": "a creation time on 30 February",
+    "text": "{\"created\":\"2006-02-30T00:00:00Z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-02-30T00:00:00Z\": day out of range"
+    }
+  },
+  {
+    "name": "a creation time in month 13",
+    "text": "{\"created\":\"2006-13-01T00:00:00Z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-13-01T00:00:00Z\": month out of range"
+    }
+  },
+  {
+    "name": "a creation time at hour 24",
+    "text": "{\"created\":\"2006-01-02T24:00:00Z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T24:00:00Z\": hour out of range"
+    }
+  },
+  {
+    "name": "a creation time at second 60",
+    "text": "{\"created\":\"2006-01-02T23:59:60Z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T23:59:60Z\": second out of range"
+    }
+  },
+  {
+    "name": "a creation time with an escape",
+    "text": "{\"created\":\"\\u0032006-01-02T15:04:05Z\"}",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a creation time as a number",
+    "text": "{\"created\":1136214245}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.created of type time.Time"
+    }
+  },
+  {
+    "name": "a creation time that is null",
+    "text": "{\"created\":null}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a config's Env as a string",
+    "text": "{\"config\":{\"Env\":\"PATH=/bin\"}}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Image.config.Env of type []string"
+    }
+  },
+  {
+    "name": "a config's ports",
+    "text": "{\"config\":{\"ExposedPorts\":{\"80/tcp\":{}},\"Volumes\":{\"/data\":{\"x\":1}}}}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a config's port as a number",
+    "text": "{\"config\":{\"ExposedPorts\":{\"80/tcp\":1}}}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.config.ExposedPorts.80~1tcp of type struct {}"
+    }
+  },
+  {
+    "name": "a config's ArgsEscaped as a string",
+    "text": "{\"config\":{\"ArgsEscaped\":\"true\"}}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Image.config.ArgsEscaped of type bool"
+    }
+  },
+  {
+    "name": "a config's Labels",
+    "text": "{\"config\":{\"Labels\":{\"a\":\"b\"}}}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a history step's empty_layer as a number",
+    "text": "{\"history\":[{\"empty_layer\":1}]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.history.0.empty_layer of type bool"
+    }
+  },
+  {
+    "name": "a history step's creation time",
+    "text": "{\"history\":[{\"created\":\"2006-01-02T15:04:05Z\"}]}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a config's architecture as a number",
+    "text": "{\"architecture\":5}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.architecture of type string"
+    }
+  },
+  {
+    "name": "a config's os.features",
+    "text": "{\"os.features\":[\"a\"]}",
+    "accept": true,
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a manifest naming its config and its layer by SHA-512",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha512:9fcffe1acb716f176ca73cbb1cfea77b1b9c8d904171efa19b2471e293149194010fd3ca56a3b9374d19fbd441854dd92d06563b4d7a14a8a566fb76e359847f\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha512:b030eade3c76066e854afde060a58d562e103878b92ba17586070c1373c0c31f8c80389eeabbc1370284d983fb066f2c1cee3ad22fd5c580223a13efc5e31832\",\"size\":3}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha512:9fcffe1acb716f176ca73cbb1cfea77b1b9c8d904171efa19b2471e293149194010fd3ca56a3b9374d19fbd441854dd92d06563b4d7a14a8a566fb76e359847f",
+          "size": 2
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha512:b030eade3c76066e854afde060a58d562e103878b92ba17586070c1373c0c31f8c80389eeabbc1370284d983fb066f2c1cee3ad22fd5c580223a13efc5e31832",
+          "size": 3
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha512:9fcffe1acb716f176ca73cbb1cfea77b1b9c8d904171efa19b2471e293149194010fd3ca56a3b9374d19fbd441854dd92d06563b4d7a14a8a566fb76e359847f",
+        "containerd.io/gc.ref.content.l.0": "sha512:b030eade3c76066e854afde060a58d562e103878b92ba17586070c1373c0c31f8c80389eeabbc1370284d983fb066f2c1cee3ad22fd5c580223a13efc5e31832"
+      }
+    }
+  },
+  {
+    "name": "a manifest naming a SHA-384 layer",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha384:45cebe2b2a497aa2a749d3b76210d0d6c58a3653d555c87fd31d564982c570923330901b0f4a79821fbfeaa507b34239\",\"size\":3}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 2
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha384:45cebe2b2a497aa2a749d3b76210d0d6c58a3653d555c87fd31d564982c570923330901b0f4a79821fbfeaa507b34239",
+          "size": 3
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha384:45cebe2b2a497aa2a749d3b76210d0d6c58a3653d555c87fd31d564982c570923330901b0f4a79821fbfeaa507b34239"
+      }
+    }
+  },
+  {
+    "name": "a manifest whose subject has a SHA-384 digest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85\",\"size\":3}],\"subject\":{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha384:6a98de7177ffb3d0fca315a20ca7eed695b0a594ad542181cc616e47c0f14158d593a76eaf331f1bf7f8a2cc8b1401bb\",\"size\":4}}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 2
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85",
+          "size": 3
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85"
+      }
+    }
+  },
+  {
+    "name": "a manifest whose subject has a SHA-512 digest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85\",\"size\":3}],\"subject\":{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha512:52431002527ea32b0da490ca1b597de42d7fe5020b2dafbdd08e88861b9094088665bd218f2bd1f343f8cad30913dc51f8f1d7cd206cd8e6c15c4af09faab9f5\",\"size\":4}}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 2
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85",
+          "size": 3
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85"
+      }
+    }
+  },
+  {
+    "name": "a layer with an annotation twice",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85\",\"size\":3,\"annotations\":{\"a\":\"1\",\"a\":\"2\"}}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 2
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85",
+          "size": 3,
+          "annotations": {
+            "a": "2"
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85"
+      }
+    }
+  },
+  {
+    "name": "a manifest naming its layers with an escape",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910\",\"size\":2},\"\\u006cayers\":[{\"mediaType\":\"application/vnd.oci.image.layer.v1.tar+gzip\",\"digest\":\"sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85\",\"size\":3}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.config.v1+json",
+          "digest": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+          "size": 2
+        },
+        {
+          "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+          "digest": "sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85",
+          "size": 3
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:b79606fb3afea5bd1609ed40b622142f1c98125abcfe89a76a661b0e8e343910",
+        "containerd.io/gc.ref.content.l.0": "sha256:dac1d7cfa95021764849fd102524e141488c5e3a90f861dbb5a12d9ac8584f85"
+      }
+    }
+  },
+  {
+    "name": "an index naming a SHA-512 manifest",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha512:4f7acd5c168dd90855125893706174eeebbf75932e9f58011ecfd630470028d2c232fcc8798673b7029d0bfab0d8ca22375ebd5e7a08ee495be903288b096d2a\",\"size\":5,\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha512:4f7acd5c168dd90855125893706174eeebbf75932e9f58011ecfd630470028d2c232fcc8798673b7029d0bfab0d8ca22375ebd5e7a08ee495be903288b096d2a",
+          "size": 5,
+          "platform": {
+            "os": "linux",
+            "architecture": "amd64"
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.m.0": "sha512:4f7acd5c168dd90855125893706174eeebbf75932e9f58011ecfd630470028d2c232fcc8798673b7029d0bfab0d8ca22375ebd5e7a08ee495be903288b096d2a"
+      }
+    }
+  },
+  {
+    "name": "an index naming a SHA-512 referrer",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\",\"size\":5},{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha512:a2c10f57309d8d029cd80e83d81ea7906f39419c88a37cf8bf8c19a2c679594c4db0c6e7ea777df6d95e3181ae6af91004a97758ec947092761226d24d205845\",\"size\":6,\"annotations\":{\"io.containerd.manifest.subject\":\"sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\"}}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f",
+          "size": 5
+        },
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha512:a2c10f57309d8d029cd80e83d81ea7906f39419c88a37cf8bf8c19a2c679594c4db0c6e7ea777df6d95e3181ae6af91004a97758ec947092761226d24d205845",
+          "size": 6,
+          "annotations": {
+            "io.containerd.manifest.subject": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f"
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.m.0": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f",
+        "containerd.io/gc.ref.content.referrer.sha256.a2c10f57309d": "sha512:a2c10f57309d8d029cd80e83d81ea7906f39419c88a37cf8bf8c19a2c679594c4db0c6e7ea777df6d95e3181ae6af91004a97758ec947092761226d24d205845"
+      }
+    }
+  },
+  {
+    "name": "an index with its manifests in capitals",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"schemaVersion\":2,\"MANIFESTS\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f\",\"size\":5}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f",
+          "size": 5
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.m.0": "sha256:05b3abf2579a5eb66403cd78be557fd860633a1fe2103c7642030defe32c657f"
+      }
+    }
+  },
+  {
+    "name": "a config with a SHA-512 diff id",
+    "text": "{\"rootfs\":{\"type\":\"layers\",\"diff_ids\":[\"sha512:0e33d0f8aad6440cef1cb9669af239597531dff2838bfae833f192938c8d889e01e2749763b1a00dbbd6621b87c9657eae1f46c68734310b9dd5c50eec4a7d71\"]}}",
+    "accept": true,
+    "answer": {
+      "diffIds": [
+        "sha512:0e33d0f8aad6440cef1cb9669af239597531dff2838bfae833f192938c8d889e01e2749763b1a00dbbd6621b87c9657eae1f46c68734310b9dd5c50eec4a7d71"
+      ]
+    }
+  },
+  {
+    "name": "a config with its rootfs in another case",
+    "text": "{\"RootFS\":{\"type\":\"layers\",\"diff_ids\":[\"sha256:df087996d45b03e7eb8c133c0298fd98d35113fca26aaba58612fef3cc212cad\"]}}",
+    "answer": {
+      "diffIds": [
+        "sha256:df087996d45b03e7eb8c133c0298fd98d35113fca26aaba58612fef3cc212cad"
+      ]
+    }
+  },
+  {
+    "name": "a config with a working directory spelt with the Kelvin sign",
+    "text": "{\"config\":{\"Wor\\u212aingDir\":\"/\"},\"rootfs\":{\"type\":\"layers\",\"diff_ids\":[]}}",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a layer's urls holding null",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"layers\":[{\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"urls\":[null]}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        },
+        {
+          "mediaType": "",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.1": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    }
+  },
+  {
+    "name": "a config's Env holding null",
+    "text": "{\"config\":{\"Env\":[null]},\"rootfs\":{\"type\":\"layers\",\"diff_ids\":[]}}",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a config's history holding null",
+    "text": "{\"history\":[null],\"rootfs\":{\"type\":\"layers\",\"diff_ids\":[]}}",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a config's exposed port that is null",
+    "text": "{\"config\":{\"ExposedPorts\":{\"80/tcp\":null}},\"rootfs\":{\"type\":\"layers\",\"diff_ids\":[]}}",
+    "answer": {
+      "diffIds": []
+    }
+  },
+  {
+    "name": "a subject with no digest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"layers\":[],\"subject\":{\"mediaType\":\"x\"}}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a schemaVersion of minus zero",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":-0,\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"layers\":[]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a config as BuildKit writes it",
+    "file": "buildkit-config.json",
+    "accept": true,
+    "answer": {
+      "diffIds": [
+        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ]
+    }
+  },
+  {
+    "name": "an artifact manifest",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"artifactType\":\"application/vnd.example.sbom.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2,\"data\":\"e30=\"},\"layers\":[{\"mediaType\":\"application/vnd.example.sbom.v1+json\",\"artifactType\":\"application/vnd.example.sbom.v1+json\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":120}],\"subject\":{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":512}}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.oci.empty.v1+json",
+          "digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+          "size": 2
+        },
+        {
+          "mediaType": "application/vnd.example.sbom.v1+json",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 120
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "containerd.io/gc.ref.content.1": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      }
+    }
+  },
+  {
+    "name": "a checkpoint index",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.containerd.container.criu.checkpoint.criu.tar\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":4096},{\"mediaType\":\"application/vnd.containerd.container.checkpoint.config.v1+proto\",\"digest\":\"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"size\":256},{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"size\":512,\"platform\":{\"os\":\"linux\",\"architecture\":\"amd64\"}}]}",
+    "accept": true,
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "application/vnd.containerd.container.criu.checkpoint.criu.tar",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 4096
+        },
+        {
+          "mediaType": "application/vnd.containerd.container.checkpoint.config.v1+proto",
+          "digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 256
+        },
+        {
+          "mediaType": "application/vnd.oci.image.manifest.v1+json",
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "size": 512,
+          "platform": {
+            "os": "linux",
+            "architecture": "amd64"
+          }
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.config": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.config1": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "containerd.io/gc.ref.content.m.0": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  },
+  {
+    "name": "a manifest's annotations as a list",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"annotations\":[]}",
+    "answer": {
+      "refused": "json: cannot unmarshal array into Go struct field Manifest.annotations of type map[string]string"
+    }
+  },
+  {
+    "name": "a descriptor's artifactType as a number",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"artifactType\":1}}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Manifest.config.artifactType of type string"
+    }
+  },
+  {
+    "name": "a platform's os.version as a number",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"platform\":{\"os.version\":1}}]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Index.manifests.0.platform.os.version of type string"
+    }
+  },
+  {
+    "name": "a platform that is null",
+    "mediaType": "application/vnd.oci.image.index.v1+json",
+    "text": "{\"manifests\":[{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"platform\":null}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "an unknown field twice",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"x\":1,\"x\":2}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "data in base64's URL alphabet",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"data\":\"-_-_\"}}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Manifest.config.data of type []uint8: illegal base64 data at input byte 0"
+    }
+  },
+  {
+    "name": "Docker's Zstandard and foreign layers",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"layers\":[{\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.zstd\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"mediaType\":\"application/vnd.docker.image.rootfs.foreign.diff.tar\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},{\"mediaType\":\"application/vnd.docker.image.rootfs.foreign.diff.tar.gzip\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}]}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        },
+        {
+          "mediaType": "application/vnd.docker.image.rootfs.diff.tar.zstd",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        },
+        {
+          "mediaType": "application/vnd.docker.image.rootfs.foreign.diff.tar",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        },
+        {
+          "mediaType": "application/vnd.docker.image.rootfs.foreign.diff.tar.gzip",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.1": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "containerd.io/gc.ref.content.l.2": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "130 brackets inside a string",
+    "mediaType": "application/vnd.oci.image.manifest.v1+json",
+    "text": "{\"config\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"x\":\"[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[\"}",
+    "answer": {
+      "blobs": [
+        {
+          "mediaType": "",
+          "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "size": 0
+        }
+      ],
+      "labels": {
+        "containerd.io/gc.ref.content.0": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  {
+    "name": "a config author as a number",
+    "text": "{\"author\":5}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.author of type string"
+    }
+  },
+  {
+    "name": "a config os as a number",
+    "text": "{\"os\":5}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.os of type string"
+    }
+  },
+  {
+    "name": "a config os.version as a number",
+    "text": "{\"os.version\":5}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.os.version of type string"
+    }
+  },
+  {
+    "name": "a config variant as a number",
+    "text": "{\"variant\":5}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.variant of type string"
+    }
+  },
+  {
+    "name": "a config os.features as a string",
+    "text": "{\"os.features\":\"a\"}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Image.os.features of type []string"
+    }
+  },
+  {
+    "name": "a history entry's creation time that is no time",
+    "text": "{\"history\":[{\"created\":\"yesterday\"}]}",
+    "answer": {
+      "refused": "parsing time \"yesterday\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"yesterday\" as \"2006\""
+    }
+  },
+  {
+    "name": "a history entry's created_by as a number",
+    "text": "{\"history\":[{\"created_by\":5}]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.history.0.created_by of type string"
+    }
+  },
+  {
+    "name": "a history entry's author as a number",
+    "text": "{\"history\":[{\"author\":5}]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.history.0.author of type string"
+    }
+  },
+  {
+    "name": "a history entry's comment as a number",
+    "text": "{\"history\":[{\"comment\":5}]}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.history.0.comment of type string"
+    }
+  },
+  {
+    "name": "a rootfs.type as a number",
+    "text": "{\"rootfs\":{\"type\":5,\"diff_ids\":[\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"]}}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.rootfs.type of type string"
+    }
+  },
+  {
+    "name": "a config setting User as a number",
+    "text": "{\"config\":{\"User\":5}}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.config.User of type string"
+    }
+  },
+  {
+    "name": "a config setting WorkingDir as a number",
+    "text": "{\"config\":{\"WorkingDir\":5}}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.config.WorkingDir of type string"
+    }
+  },
+  {
+    "name": "a config setting StopSignal as a number",
+    "text": "{\"config\":{\"StopSignal\":5}}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.config.StopSignal of type string"
+    }
+  },
+  {
+    "name": "a config setting Entrypoint as a string",
+    "text": "{\"config\":{\"Entrypoint\":\"x\"}}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Image.config.Entrypoint of type []string"
+    }
+  },
+  {
+    "name": "a config setting Cmd as a string",
+    "text": "{\"config\":{\"Cmd\":\"x\"}}",
+    "answer": {
+      "refused": "json: cannot unmarshal string into Go struct field Image.config.Cmd of type []string"
+    }
+  },
+  {
+    "name": "a config setting Volumes value as a number",
+    "text": "{\"config\":{\"Volumes\":{\"/d\":1}}}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.config.Volumes.~1d of type struct {}"
+    }
+  },
+  {
+    "name": "a config setting Labels value as a number",
+    "text": "{\"config\":{\"Labels\":{\"a\":1}}}",
+    "answer": {
+      "refused": "json: cannot unmarshal number into Go struct field Image.config.Labels.a of type string"
+    }
+  },
+  {
+    "name": "a diff id that is null",
+    "text": "{\"rootfs\":{\"diff_ids\":[null]}}",
+    "answer": {
+      "diffIds": [
+        ""
+      ]
+    }
+  },
+  {
+    "name": "a creation time with a minute of 60",
+    "text": "{\"created\":\"2006-01-02T15:60:05Z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T15:60:05Z\": minute out of range"
+    }
+  },
+  {
+    "name": "a creation time on day 00",
+    "text": "{\"created\":\"2006-01-00T15:04:05Z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-00T15:04:05Z\": day out of range"
+    }
+  },
+  {
+    "name": "a creation time on 31 April",
+    "text": "{\"created\":\"2006-04-31T15:04:05Z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-04-31T15:04:05Z\": day out of range"
+    }
+  },
+  {
+    "name": "a creation time whose offset has no colon",
+    "text": "{\"created\":\"2006-01-02T15:04:05+0100\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T15:04:05+0100\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"+0100\" as \"Z07:00\""
+    }
+  },
+  {
+    "name": "a creation time whose offset has an x for its colon",
+    "text": "{\"created\":\"2006-01-02T15:04:05+01x00\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T15:04:05+01x00\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \"+01x00\" as \"Z07:00\""
+    }
+  },
+  {
+    "name": "a creation time with a point and no fraction",
+    "text": "{\"created\":\"2006-01-02T15:04:05.Z\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T15:04:05.Z\" as \"2006-01-02T15:04:05Z07:00\": cannot parse \".Z\" as \"Z07:00\""
+    }
+  },
+  {
+    "name": "a creation time with text after Z",
+    "text": "{\"created\":\"2006-01-02T15:04:05Zjunk\"}",
+    "answer": {
+      "refused": "parsing time \"2006-01-02T15:04:05Zjunk\": extra text: \"junk\""
+    }
+  }
+]

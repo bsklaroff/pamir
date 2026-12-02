@@ -13,10 +13,13 @@
   descriptions, or other maintainer-facing prose. Write for readers who have not seen our
   conversation
 - PREFER one plain statement per sentence in comments and documentation, and name the thing being
-  described in the first words. AVOID opening with a `What …` or `Why …` clause, hanging the point
-  off a trailing `, which …` clause, or ending a clause on a preposition, e.g., write "The broker
-  that receives a pod's dialed connections" over "A pod's broker, which its dialed connections are
-  for"
+  described in the first words
+- AVOID opening with a `What …` or `Why …` clause, hanging the point off a trailing `, which …`
+  clause, or ending a clause on a preposition, e.g., write "The broker that receives a pod's dialed
+  connections" over "A pod's broker, which its dialed connections are for"
+- AVOID elliptical possessives, where the noun after `'s` is left for the reader to supply, e.g.,
+  write "no deadline, since it lasts as long as the blob" over "no deadline, since its length is the
+  blob's"
 
 ## Tests
 

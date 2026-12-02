@@ -3,6 +3,13 @@
 #
 # typos checks no `Cargo.toml`, `pyproject.toml` or `_typos.toml`, whatever
 # is set here: each may hold its config, and so the words it is told to allow.
+#
+# containerd's schema comes from another project, copied as it is, and its spelling
+# is not Pamir's to change.
 [files]
 ignore-hidden = false
-extend-exclude = [".git/"]
+extend-exclude = [".git/", "crates/pamir-containerd/proto/"]
+
+# `flate2` is a crate's name.
+[default.extend-identifiers]
+flate2 = "flate2"

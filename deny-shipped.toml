@@ -1,0 +1,23 @@
+# The crates that the programs Pamir ships may link. `just deny` checks each
+# shipped program's own dependencies against this file, with every crate's
+# development dependencies left out, so a crate that only tests use may stay
+# in `deny.toml`'s tree and still never reach a program.
+
+[graph]
+targets = [
+  "x86_64-unknown-linux-gnu",
+  "x86_64-unknown-linux-musl",
+]
+
+# The fake containerd is for tests alone. Keeping it out keeps out the
+# crates only it uses, such as its decompressors.
+[bans]
+deny = [
+  { crate = "pamir-containerd-fake", reason = "a containerd for tests" },
+]
+
+# tokio's `test-util` lets a test pause the clock. A program that linked it
+# could have its timers stopped.
+[[bans.features]]
+crate = "tokio"
+deny = ["test-util"]

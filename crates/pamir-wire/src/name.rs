@@ -29,6 +29,8 @@ pub enum NameError {
     Invalid { maximum: usize },
     /// The name is reserved for Pamir's own use.
     Reserved,
+    /// A namespace's name has two hyphens in a row.
+    Hyphens,
 }
 
 impl Display for NameError {
@@ -40,14 +42,25 @@ impl Display for NameError {
                  begins and ends with a letter or a digit"
             ),
             Self::Reserved => formatter.write_str("the name is reserved for Pamir's own use"),
+            Self::Hyphens => formatter.write_str("a namespace's name has no two hyphens in a row"),
         }
     }
 }
 
 impl Error for NameError {}
 
-/// Reads `bytes` as a DNS label of at most `maximum` characters.
-fn label(bytes: &[u8], maximum: usize) -> Result<Box<str>, NameError> {
+/// The hyphens a kind of name takes in a row.
+#[derive(Clone, Copy)]
+enum Hyphens {
+    /// Any number of hyphens in a row.
+    Any,
+    /// One hyphen at a time. A name with `--` is refused.
+    Single,
+}
+
+/// Reads `bytes` as a DNS label of at most `maximum` characters, with the
+/// hyphens its kind takes.
+fn label(bytes: &[u8], maximum: usize, hyphens: Hyphens) -> Result<Box<str>, NameError> {
     let is_label = (1..=maximum).contains(&bytes.len())
         && bytes
             .iter()
@@ -57,11 +70,22 @@ fn label(bytes: &[u8], maximum: usize) -> Result<Box<str>, NameError> {
     if !is_label {
         return Err(NameError::Invalid { maximum });
     }
+    match hyphens {
+        Hyphens::Any => {}
+        Hyphens::Single => {
+            if bytes.windows(2).any(|pair| pair == b"--") {
+                return Err(NameError::Hyphens);
+            }
+        }
+    }
     Ok(bytes.iter().map(|byte| char::from(*byte)).collect())
 }
 
 macro_rules! name {
-    ($(#[$documentation:meta])* $name:ident, $maximum:literal, [$($reserved:literal),*]) => {
+    (
+        $(#[$documentation:meta])*
+        $name:ident, $maximum:literal, $hyphens:expr, [$($reserved:literal),*]
+    ) => {
         $(#[$documentation])*
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub struct $name(Box<str>);
@@ -78,7 +102,7 @@ macro_rules! name {
             type Error = NameError;
 
             fn try_from(bytes: &[u8]) -> Result<Self, NameError> {
-                let name = label(bytes, Self::MAXIMUM_LENGTH)?;
+                let name = label(bytes, Self::MAXIMUM_LENGTH, $hyphens)?;
                 match &*name {
                     $($reserved => Err(NameError::Reserved),)*
                     _ => Ok(Self(name)),
@@ -103,8 +127,10 @@ macro_rules! name {
 }
 
 name! {
-    /// A namespace's name.
-    Namespace, 63, []
+    /// A namespace's name. The name has no two hyphens in a row. A namespace's
+    /// containerd namespace is `pamir-` and this name, and containerd refuses
+    /// a namespace with `--` in it.
+    Namespace, 63, Hyphens::Single, []
 }
 
 impl Namespace {
@@ -120,18 +146,18 @@ impl Namespace {
 name! {
     /// A dynamic pod's id or a static pod's name. The two share one space of
     /// names.
-    PodName, 63, []
+    PodName, 63, Hyphens::Any, []
 }
 
 name! {
     /// A container's name. `netshim` is the container Pamir adds to a pod.
-    ContainerName, 63, ["netshim"]
+    ContainerName, 63, Hyphens::Any, ["netshim"]
 }
 
 name! {
     /// A listener's or an upstream's name. `ingress` and `egress` are the
     /// sockets that join a pod's netshim to the relay.
-    SocketName, 29, ["ingress", "egress"]
+    SocketName, 29, Hyphens::Any, ["ingress", "egress"]
 }
 
 /// A name a program in a pod looked up: labels of 1 to 63 lowercase

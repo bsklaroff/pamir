@@ -8,8 +8,18 @@ targets = [
 ]
 
 # A version its authors have withdrawn is refused, and not only warned of.
+#
+# pin-project-lite 0.2.18 is let past until its replacement is a week old.
+# Its authors withdrew every version before 0.2.19 on 2026-12-02, the day
+# 0.2.19 came out, for a macro that accepted code it should refuse. Cargo
+# takes no version younger than a week (`.cargo/config.toml`). From
+# 2026-12-09, run `cargo update --package pin-project-lite --precise 0.2.19`
+# and remove the entry.
 [advisories]
 yanked = "deny"
+ignore = [
+  { crate = "pin-project-lite@0.2.18", reason = "its replacement is under a week old" },
+]
 
 [licenses]
 allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0", "Zlib"]
@@ -18,6 +28,22 @@ allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0", "Zlib"]
 multiple-versions = "allow"
 wildcards = "deny"
 allow-wildcard-paths = true
+
+# tokio is held to the features Pamir's programs are built on. Each program
+# runs one loop on one thread, so the list has no second runtime, no
+# blocking file calls and no signal handling from tokio. A dependency that turns
+# on a feature outside the list fails this check.
+#
+# `test-util` stops and moves tokio's clock, for tests of a deadline or a
+# wait. Only a crate's development dependencies turn it on. This check reads
+# one list for the whole tree, and `deny-shipped.toml` keeps the feature out
+# of the programs Pamir ships.
+#
+# `default` is on the list because dependencies ask for it, and tokio's
+# default set is empty.
+[[bans.features]]
+crate = "tokio"
+allow = ["default", "io-util", "macros", "net", "rt", "sync", "test-util", "time"]
 
 [sources]
 unknown-registry = "deny"

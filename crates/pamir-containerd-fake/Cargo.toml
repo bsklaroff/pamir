@@ -1,0 +1,27 @@
+[package]
+name = "pamir-containerd-fake"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+flate2.workspace = true
+pamir-containerd.workspace = true
+pamir-store.workspace = true
+prost.workspace = true
+prost-types.workspace = true
+rustix = { workspace = true, features = ["net"] }
+ruzstd.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tar.workspace = true
+time = { workspace = true, features = ["parsing"] }
+tokio = { workspace = true, features = ["net", "rt", "sync"] }
+tokio-stream.workspace = true
+tonic = { workspace = true, features = ["codegen", "router", "server"] }

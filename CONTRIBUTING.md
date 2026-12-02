@@ -12,14 +12,14 @@ cargo install --locked just@1.59.0 cargo-binstall@1.28.0
 just tools
 ```
 
-[uv](https://docs.astral.sh/uv/), `systemd-analyze` and
+[uv](https://docs.astral.sh/uv/), `systemd-analyze`, `python3`, `openssl` and
 [BuildKit](https://github.com/moby/buildkit) are installed separately.
 
 ## Testing
 
 Tests run with [nextest](https://nexte.st/).
 
-To run all tests:
+To run all tests, excluding system tests:
 
 ```shell
 just test
@@ -31,7 +31,7 @@ To run a specific test by name:
 cargo nextest run -E 'test(test_name)'
 ```
 
-To run all tests and accept snapshot changes:
+To run the tests and accept snapshot changes:
 
 ```shell
 cargo insta test --accept --test-runner nextest
@@ -51,31 +51,49 @@ fn lists_its_commands() {
 }
 ```
 
+### System tests
+
+To run the system tests, against containerd's own code and a real containerd:
+
+```shell
+just test-system
+```
+
+The system tests are not part of `just ci` or `just test`. They need [Go](https://go.dev/dl/),
+`runc`, a static `busybox`, `rootlesskit` and a user session of systemd, and refuse to run as root.
+
 ## Formatting
 
 ```shell
 just fmt
 ```
 
-## Linting
+## Checks
 
 ```shell
 # Spelling, formatting, clippy and rustdoc
 just lint
 
-# Dependencies
+# Dependencies: advisories, licenses, sources and wildcard versions, and no
+# crate only tests may use in a shipped program
 just deny
 
-# API schema and generated files
+# The API schema: its format, its lint, compatibility with the last release,
+# and the generated reference
 just proto
 
-# systemd units
+# The copy of containerd's schema: every file the same as containerd's
+# release, as Go's checksum database records it
+just containerd-schema
+
+# systemd units: systemd verifies each, and each stays within its recorded
+# exposure score
 just units
 
-# Documentation
+# Documentation: the site builds, with no broken link
 just docs
 
-# Everything, including the tests
+# Everything above, plus the build and the tests
 just ci
 ```
 

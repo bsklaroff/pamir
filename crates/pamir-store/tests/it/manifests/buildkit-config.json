@@ -1,0 +1,54 @@
+{
+  "architecture": "amd64",
+  "author": "pamir@example.com",
+  "config": {
+    "User": "1000:1000",
+    "Env": [
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "APP_PORT=8080"
+    ],
+    "Entrypoint": [
+      "/usr/local/bin/app"
+    ],
+    "Cmd": [
+      "serve"
+    ],
+    "WorkingDir": "/srv",
+    "Labels": {
+      "org.opencontainers.image.source": "https://example.com/app"
+    },
+    "ExposedPorts": {
+      "8080/tcp": {}
+    },
+    "StopSignal": "SIGTERM",
+    "ArgsEscaped": true,
+    "OnBuild": null
+  },
+  "created": "2026-11-20T09:15:02.123456789Z",
+  "history": [
+    {
+      "created": "2026-11-01T00:00:00Z",
+      "created_by": "/bin/sh -c #(nop) ADD file:0123456789abcdef in / ",
+      "comment": "buildkit.dockerfile.v0"
+    },
+    {
+      "created": "2026-11-20T09:15:01Z",
+      "created_by": "WORKDIR /srv",
+      "comment": "buildkit.dockerfile.v0",
+      "empty_layer": true
+    },
+    {
+      "created": "2026-11-20T09:15:02Z",
+      "created_by": "COPY app /usr/local/bin/app # buildkit",
+      "comment": "buildkit.dockerfile.v0"
+    }
+  ],
+  "os": "linux",
+  "rootfs": {
+    "type": "layers",
+    "diff_ids": [
+      "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ]
+  }
+}

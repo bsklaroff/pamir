@@ -37,6 +37,63 @@ buf_url := (
 )
 buf_sha256 := "fad1e38d6909bbb583a4da81d8c02a01046e2cd663bde7e337dd24277393764b"
 uv_version := "0.13.10"
+
+# The source release of `pamir-containerd`'s copy of containerd's schema,
+# with that release's hash in Go's checksum database. containerd 2.4.1's own
+# `go.sum` names the same two. The schema imports one of Google's files, taken
+# at this commit of `googleapis`. No public record holds a hash for
+# that file, so its hash is written here, as buf's is above.
+containerd_api_version := "1.12.0"
+containerd_api_hash := "h1:kuQm82SbDrCuO4n7hf2L8zsBtZLuympyq5X/VotfX2A="
+containerd_api_url := (
+    "https://proxy.golang.org/github.com/containerd/containerd/api/@v/v" +
+    containerd_api_version + ".zip"
+)
+containerd_api_module := "github.com/containerd/containerd/api"
+containerd_api_database := (
+    "https://sum.golang.org/lookup/" + containerd_api_module + "@v" + containerd_api_version
+)
+containerd_api_record := (
+    containerd_api_module + " v" + containerd_api_version + " " + containerd_api_hash
+)
+containerd_api_kept := justfile_directory() + "/target/containerd-schema"
+containerd_api_release := containerd_api_module + "@v" + containerd_api_version
+googleapis_commit := "ebd1d23ac613b177828dad42ad8dfb13ba498279"
+googleapis_sha256 := "f5bfd262e6705c7ae73f32e0ad8ee20ce8c0a2578df8c4f76ebf76b572f295ed"
+googleapis_kept := "status-" + googleapis_commit + ".proto"
+googleapis_url := (
+    "https://raw.githubusercontent.com/googleapis/googleapis/" + googleapis_commit
+)
+
+# containerd 2.4.1's release is built with this Go, a newer one than its
+# `go.mod` names. Its JSON reader decides which manifests containerd takes, so
+# `just containerd-answers` runs containerd's code with the same one, and
+# `just test-system` checks the release's binary names it.
+go_version := "go1.27.1"
+containerd_answers_kept := justfile_directory() + "/target/containerd-answers"
+# The settings `go` runs containerd's code with: the Go above with its own
+# default experiments, as the release's binary has them (go1.27.1 turns on
+# JSONv2, so `encoding/json` reads on its second engine), Go's checksum
+# database whatever the environment says, and every directory of Go's under
+# `target/`.
+go_env := (
+    "GOTOOLCHAIN=" + go_version + " GOEXPERIMENT= GOFLAGS=-modcacherw" +
+    " GOSUMDB=sum.golang.org GONOSUMDB= GOPRIVATE= GOINSECURE=" +
+    " GOMODCACHE=" + containerd_answers_kept + "/mod" +
+    " GOCACHE=" + containerd_answers_kept + "/build" +
+    " GOPATH=" + containerd_answers_kept + "/path" +
+    " GOTMPDIR=" + containerd_answers_kept + "/tmp" +
+    " XDG_CONFIG_HOME=" + containerd_answers_kept + "/config"
+)
+
+# The containerd release `just test-containerd` runs the tests of
+# `pamir-containerd` against: the one Pamir is run on. Its archive is held to
+# the hash containerd publishes for it.
+containerd_version := "2.4.1"
+containerd_sha256 := "02ad3a7e80d7d2c018c7134d5eca7e301283db6895f100b957fb52ad8e5a30fd"
+containerd_kept := justfile_directory() + "/target/containerd/" + containerd_version
+containerd_archive := "containerd-static-" + containerd_version + "-linux-amd64.tar.gz"
+
 buildkit_version := "0.33.1"
 systemd_version := "259"
 zensical := "uv run --locked --only-group docs zensical"
@@ -96,9 +153,11 @@ build:
     cargo build --locked -p pamir-netshim --target {{ musl }}
 
 # nextest runs no test that is in a doc comment, so cargo runs the
-# libraries'. Nothing runs one in a program's own crate.
+# libraries'. Nothing runs one in a program's own crate. The tests of
+# `pamir-containerd` run against the fake, and `just test-system` runs them
+# against a real containerd.
 #
-# Run the tests.
+# Run the tests, against a fake containerd.
 test:
     cargo nextest run --workspace --locked
     cargo test --doc --workspace --locked
@@ -114,9 +173,18 @@ lint:
         --target {{ musl }}
     CARGO_BUILD_WARNINGS=deny cargo doc --workspace --no-deps --document-private-items --locked
 
-# Check dependencies for advisories, licenses, sources and wildcard versions.
+# `deny-shipped.toml` holds what the shipped programs may link. Cargo builds
+# no development dependency into a program, so each program's tree is read
+# without them.
+#
+# Check dependencies for advisories, licenses, sources and wildcard versions,
+# and the shipped programs for crates only tests may use.
 deny:
     cargo deny --locked check
+    for program in pamir pamir-netshim; do \
+        cargo deny --locked --exclude-dev --manifest-path "crates/$program/Cargo.toml" \
+            --config deny-shipped.toml check bans || exit 1; \
+    done
 
 # The schema is compared against the last release, which is the nearest tag
 # that names a version. Before the first there is nothing to compare, but a
@@ -132,6 +200,126 @@ proto:
     last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null) || exit 0; \
         buf breaking --against ".git#tag=$last"
     {{ dev }} generate-api-reference --check
+
+# `pamir-containerd` is generated from a copy of containerd's schema. The
+# schema comes from another project, and none of `just proto` checks it. This
+# recipe holds the copy to its source release, in three steps:
+#
+# 1. Go's checksum database is asked for the release's hash, and the hash
+#    above has to be the one it holds.
+# 2. The release is fetched, and its files have to hash to that.
+# 3. Every file of the copy has to match the release's file, byte for byte,
+#    with no file more and none fewer.
+#
+# The one Google file is fetched at its commit, held to the hash above,
+# and compared the same way.
+#
+# The database's answer and the fetched files are kept under `target/`, so
+# only the first run for a release uses the network. A later run still
+# hashes the kept release and compares every file. The recipe needs python3,
+# to unpack the release, and openssl.
+#
+# Check the copy of containerd's schema against its source release.
+containerd-schema:
+    mkdir -p "{{ containerd_api_kept }}"
+    kept=$(cat "{{ containerd_api_kept }}/database" 2>/dev/null) || kept=; \
+        [[ "$kept" == "{{ containerd_api_record }}" ]] \
+        || { fetched=$(mktemp -p "{{ containerd_api_kept }}" database-XXXXXX); \
+            trap 'rm -f "$fetched"' EXIT; \
+            answer=$(curl -sSf {{ containerd_api_database }}) \
+                || { echo "Go's checksum database did not answer" >&2; exit 1; }; \
+            grep -xF "{{ containerd_api_record }}" <<< "$answer" > "$fetched" \
+                || { echo "Go's checksum database does not hold {{ containerd_api_hash }}" >&2; \
+                    exit 1; }; \
+            mv "$fetched" "{{ containerd_api_kept }}/database"; }
+    cd "{{ containerd_api_kept }}"; [[ -d "{{ containerd_api_release }}" ]] \
+        || { directory=$(mktemp -d -p .); trap 'rm -rf "$directory"' EXIT; \
+            curl -sSfL --output "$directory/api.zip" {{ containerd_api_url }}; \
+            python3 -m zipfile -e "$directory/api.zip" "$directory"; \
+            mkdir -p "$(dirname "{{ containerd_api_release }}")"; \
+            mv -T "$directory/{{ containerd_api_release }}" "{{ containerd_api_release }}" \
+                2>/dev/null || [[ -d "{{ containerd_api_release }}" ]]; }
+    cd "{{ containerd_api_kept }}"; [[ -f "{{ googleapis_kept }}" ]] \
+        || { fetched=$(mktemp -p . status-XXXXXX); trap 'rm -f "$fetched"' EXIT; \
+            curl -sSfL --output "$fetched" {{ googleapis_url }}/google/rpc/status.proto; \
+            mv "$fetched" "{{ googleapis_kept }}"; }
+    hash=$(cd "{{ containerd_api_kept }}" && find "{{ containerd_api_release }}" -type f \
+            | LC_ALL=C sort | xargs sha256sum | openssl dgst -sha256 -binary | base64); \
+        [[ "h1:$hash" == "{{ containerd_api_hash }}" ]] \
+            || { echo "the release kept under target/ is h1:$hash, not {{ containerd_api_hash }}:" \
+                "remove {{ containerd_api_kept }} and run this again" >&2; exit 1; }
+    release="{{ containerd_api_kept }}/{{ containerd_api_release }}"; \
+        cd crates/pamir-containerd/proto; \
+        diff <(cd "$release" && { echo LICENSE; find events services types -name '*.proto'; } \
+                | LC_ALL=C sort) \
+            <(find . -type f -not -path ./README.md -not -path ./google/rpc/status.proto \
+                | sed 's|^\./||' | LC_ALL=C sort); \
+        for file in LICENSE $(find events services types -name '*.proto'); do \
+            cmp "$release/$file" "$file"; \
+        done; \
+        echo "{{ googleapis_sha256 }}  {{ containerd_api_kept }}/{{ googleapis_kept }}" \
+            | sha256sum --check --quiet; \
+        cmp "{{ containerd_api_kept }}/{{ googleapis_kept }}" google/rpc/status.proto
+
+# `pamir-store` reads manifests and image configs as containerd does. Each
+# case in `crates/pamir-store/tests/it/manifests/containerd.json` holds a
+# document and the answer containerd's own code gives for it, and the tests
+# hold Pamir's reader to every answer. This recipe runs containerd's code,
+# from `crates/pamir-store/tests/containerd`, over the cases again. The Go
+# installed only fetches the Go named above, held to Go's checksum database.
+# Go keeps that toolchain, the modules it fetches, its build cache and its
+# config, telemetry included, under `target/`.
+#
+# Check the recorded answers against containerd's code, or record them anew.
+containerd-answers mode="check":
+    mkdir -p "{{ containerd_answers_kept }}/tmp"
+    answers=$(mktemp -p "{{ containerd_answers_kept }}" answers-XXXXXX.json); \
+        trap 'rm -f "$answers"' EXIT; \
+        (cd crates/pamir-store/tests/containerd \
+            && env {{ go_env }} go run . ../it/manifests/containerd.json) > "$answers"; \
+        case "{{ mode }}" in \
+            check) diff -u crates/pamir-store/tests/it/manifests/containerd.json "$answers" \
+                || { echo "the answers are not the ones containerd's code gives: run \`just containerd-answers record\`" >&2; \
+                    exit 1; } ;; \
+            record) cp "$answers" crates/pamir-store/tests/it/manifests/containerd.json ;; \
+            *) echo "the mode is \`check\` or \`record\`" >&2; exit 1 ;; \
+        esac
+
+# The tests of `pamir-containerd` run against the fake unless they are given
+# containerd's binary. This recipe fetches the release the `justfile` names
+# and keeps its archive under `target/`, so only the first run uses the
+# network. Each run checks the archive against the hash containerd
+# publishes, and runs the tests against the containerd and the shim taken
+# from it. It needs what `docs/reference/internals/containerd.md`
+# lists beside them.
+#
+# Run the tests of `pamir-containerd` against a real containerd release.
+test-containerd: containerd-release
+    PATH="{{ containerd_kept }}/bin:$PATH" \
+        PAMIR_TEST_CONTAINERD="{{ containerd_kept }}/bin/containerd" \
+        cargo nextest run --locked -p pamir-containerd
+
+# Fetches the containerd release the tests run against, checks it against
+# its hash, and takes containerd and its shim out of it. A run beside
+# another in the same checkout meets whole files: the archive and the
+# binaries each arrive under a name of their own and are renamed into place.
+[private]
+containerd-release:
+    mkdir -p "{{ containerd_kept }}"
+    cd "{{ containerd_kept }}"; [[ -f "{{ containerd_archive }}" ]] \
+        || { fetched=$(mktemp -p . fetched-XXXXXX); trap 'rm -f "$fetched"' EXIT; \
+            curl -sSfL --output "$fetched" \
+                "https://github.com/containerd/containerd/releases/download/v{{ containerd_version }}/{{ containerd_archive }}"; \
+            mv "$fetched" "{{ containerd_archive }}"; }
+    cd "{{ containerd_kept }}"; \
+        echo "{{ containerd_sha256 }}  {{ containerd_archive }}" | sha256sum --check --quiet \
+            || { echo "the archive kept under target/ is not containerd's:" \
+                "remove {{ containerd_kept }} and run this again" >&2; exit 1; }; \
+        [[ -d bin ]] \
+            || { taken=$(mktemp -d -p . taken-XXXXXX); trap 'rm -rf "$taken"' EXIT; \
+                tar -xzf "{{ containerd_archive }}" -C "$taken" \
+                    bin/containerd bin/containerd-shim-runc-v2; \
+                mv -T "$taken/bin" bin 2>/dev/null || [[ -d bin ]]; }
 
 # Write the files that are generated from others: the API's reference.
 generate:
@@ -223,4 +411,50 @@ dist: _version release
     chmod 644 target/dist/{{ dist }}.sha256
 
 # Everything a change must pass.
-ci: tools-check lint build test deny proto units docs
+ci: tools-check lint build test deny proto containerd-schema units docs
+
+# The system tests: the tests against the real software Pamir meets. They
+# need more than `just tools` installs. They hold the manifest reader to
+# containerd's own code, and run the client's tests against a real
+# containerd. They need Go, the network on a first run, and what
+# `docs/reference/internals/containerd.md` lists for a real containerd.
+# Go's reader also follows the defaults a program's `go.mod` sets for
+# `GODEBUG`, and the experiments it was built with, as they pick Go's JSON
+# decoder. Before the tests, the recipe checks that containerd's code here
+# reads as the release does on both, and with the same `image-spec` and
+# `go-digest`.
+#
+# Run the system tests, against containerd's own code and a real containerd.
+test-system: containerd-release && containerd-answers test-containerd
+    [[ "$(GOTOOLCHAIN=local go version "{{ containerd_kept }}/bin/containerd")" \
+        == *": {{ go_version }}" ]] \
+        || { echo "containerd {{ containerd_version }} is not built with {{ go_version }}:" \
+            "set \`go_version\` to its Go and record the answers again" >&2; exit 1; }
+    mkdir -p "{{ containerd_answers_kept }}/tmp"
+    built=$(GOTOOLCHAIN=local go version -m "{{ containerd_kept }}/bin/containerd"); \
+        release=$(sed -n 's/^[[:space:]]*build[[:space:]]*DefaultGODEBUG=//p' <<< "$built"); \
+        answers=$(cd crates/pamir-store/tests/containerd \
+            && env {{ go_env }} go list -f '{{{{ .DefaultGODEBUG }}' .); \
+        [[ "$release" == "$answers" ]] \
+            || { echo "containerd's GODEBUG is \"$release\", and its code's here is \"$answers\":" \
+                "give tests/containerd/go.mod the release's \`go\` line" >&2; exit 1; }; \
+        experiments=$(sed -n 's/^[[:space:]]*build[[:space:]]*GOEXPERIMENT=//p' <<< "$built"); \
+        [[ -z "$experiments" ]] \
+            || { echo "containerd is built with GOEXPERIMENT=$experiments:" \
+                "set the same in \`just containerd-answers\` and record the answers again" >&2; \
+                exit 1; }; \
+        used=$(awk '$1 == "mod" && $2 == "github.com/containerd/containerd/v2" { print $3 }' \
+            <<< "$built"); \
+        here=$(cd crates/pamir-store/tests/containerd \
+            && env {{ go_env }} go list -m -f '{{{{ .Version }}' github.com/containerd/containerd/v2); \
+        [[ "$used" == "$here" ]] \
+            || { echo "the release is containerd $used, and the code that records the answers is" \
+                "$here: give tests/containerd/go.mod the release's version" >&2; exit 1; }; \
+        for module in github.com/opencontainers/image-spec github.com/opencontainers/go-digest; do \
+            used=$(awk -v module="$module" '$1 == "dep" && $2 == module { print $3 }' <<< "$built"); \
+            here=$(cd crates/pamir-store/tests/containerd \
+                && env {{ go_env }} go list -m -f '{{{{ .Version }}' "$module"); \
+            [[ "$used" == "$here" ]] \
+                || { echo "containerd reads JSON with $module $used, and its code here with $here:" \
+                    "give tests/containerd/go.mod the release's version" >&2; exit 1; }; \
+        done

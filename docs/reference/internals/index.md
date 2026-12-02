@@ -3,3 +3,5 @@
 The internals section describes Pamir's internal components and implementation:
 
 - [Wire format](wire-format.md)
+- [containerd](containerd.md)
+- [Image store](image-store.md)

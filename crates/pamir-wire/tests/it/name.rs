@@ -54,7 +54,7 @@ fn each_kind_keeps_its_own_names() -> Result<(), Box<dyn Error>> {
         )?;
     }
     writeln!(outcomes, "{}", "system".parse::<Namespace>()?.is_system())?;
-    writeln!(outcomes, "{}", "yaac".parse::<Namespace>()?.is_system())?;
+    writeln!(outcomes, "{}", "web".parse::<Namespace>()?.is_system())?;
     assert_snapshot!(outcomes, @r#"
     socket ingress: Err(Reserved)
     container ingress: Ok(ContainerName("ingress"))
@@ -64,6 +64,28 @@ fn each_kind_keeps_its_own_names() -> Result<(), Box<dyn Error>> {
     container netshim: Err(Reserved)
     true
     false
+    "#);
+    Ok(())
+}
+
+/// A namespace's name has no two hyphens in a row, since containerd refuses
+/// the namespace `pamir-a--b`. No other kind of name reaches containerd.
+#[test]
+fn a_namespace_has_no_two_hyphens_in_a_row() -> Result<(), Box<dyn Error>> {
+    let mut outcomes = String::new();
+    for text in ["a-b", "a--b"] {
+        writeln!(
+            outcomes,
+            "namespace {text}: {:?}",
+            text.parse::<Namespace>()
+        )?;
+        writeln!(outcomes, "pod {text}: {:?}", text.parse::<PodName>())?;
+    }
+    assert_snapshot!(outcomes, @r#"
+    namespace a-b: Ok(Namespace("a-b"))
+    pod a-b: Ok(PodName("a-b"))
+    namespace a--b: Err(Hyphens)
+    pod a--b: Ok(PodName("a--b"))
     "#);
     Ok(())
 }

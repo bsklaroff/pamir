@@ -12,7 +12,7 @@ workspace = true
 
 [dependencies]
 prost.workspace = true
-tonic.workspace = true
+tonic = { workspace = true, features = ["codegen", "transport"] }
 tonic-prost.workspace = true
 
 [build-dependencies]

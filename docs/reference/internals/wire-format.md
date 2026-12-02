@@ -10,14 +10,14 @@ The `pamir-wire` crate has four modules:
 ## Frames and stamps
 
 Frames are private to Pamir. A frame is a small binary message: a version, a kind, a length and
-that kind's fields. Only netshim, the relay and pamird read or write frames. Frames are used in
+that kind's fields. Only netshim, the relay and `pamird` read or write frames. Frames are used in
 three places:
 
 - **At the start of a connection.** Every connection between netshim and the relay starts with one
   frame that states the connection's purpose.
 - **On the control connection.** The relay and netshim keep each other up to date with frames sent
   on it.
-- **In the file of definitions for netshim.** pamird writes one file for each pod, and the pod's
+- **In the file of definitions for netshim.** `pamird` writes one file for each pod, and the pod's
   netshim reads it at its start. The file tells netshim whether the pod has a broker, and lists the
   pod's listeners and upstreams. Its kinds of frame are used nowhere else.
 
@@ -39,7 +39,8 @@ moves the stamp on to the program with the rest of the bytes, without reading it
 Namespaces, pods, containers, listeners and upstreams are named by whoever uses Pamir: an operator,
 or a program that starts pods through the API. Pamir puts each of these names into file paths, so
 each must be a DNS label: lowercase letters, digits and `-`, beginning and ending with a letter or a
-digit. A label has no `/` and no `.`, so a name cannot lead out of its directory.
+digit. A label has no `/` and no `.`, so a name cannot lead out of its directory. A namespace's name
+also has no two hyphens in a row, as containerd refuses a namespace with `--` in it.
 
 | Type | Names | At most | Reserved for Pamir |
 |---|---|---|---|
@@ -81,13 +82,13 @@ length of 0.
 | `0x31` | `ListenerUnbound` | netshim, on control | the listener |
 | `0x32` | `ListenersReported` | netshim, on control | none |
 | `0x33` | `DnsLookupsRefused` | netshim, on control | a count, never 0 |
-| `0x40` | `DefineBroker` | pamird, in a pod's definitions | the most names netshim keeps, never 0 |
-| `0x41` | `DefinePathListener` | pamird, in a pod's definitions | the listener |
-| `0x42` | `DefinePortListener` | pamird, in a pod's definitions | the listener; its loopback port, never 0 |
-| `0x43` | `DefineUpstreamFile` | pamird, in a pod's definitions | the upstream; its file's owner, group and mode, where a mode is permission bits only |
-| `0x44` | `DefineUpstreamFileAtStart` | pamird, in a pod's definitions | the same |
-| `0x45` | `DefineUpstreamDirectory` | pamird, in a pod's definitions | the same, for each file in it |
-| `0x4F` | `DefinitionsEnd` | pamird, in a pod's definitions | none |
+| `0x40` | `DefineBroker` | `pamird`, in a pod's definitions | the most names netshim keeps, never 0 |
+| `0x41` | `DefinePathListener` | `pamird`, in a pod's definitions | the listener |
+| `0x42` | `DefinePortListener` | `pamird`, in a pod's definitions | the listener; its loopback port, never 0 |
+| `0x43` | `DefineUpstreamFile` | `pamird`, in a pod's definitions | the upstream; its file's owner, group and mode, where a mode is permission bits only |
+| `0x44` | `DefineUpstreamFileAtStart` | `pamird`, in a pod's definitions | the same |
+| `0x45` | `DefineUpstreamDirectory` | `pamird`, in a pod's definitions | the same, for each file in it |
+| `0x4F` | `DefinitionsEnd` | `pamird`, in a pod's definitions | none |
 
 A netshim speaks the version it was built with for as long as its pod runs, so a version stays in
 the crate after a newer one is added. Any change to the bytes is a new version.
@@ -99,9 +100,9 @@ They say whether the pod has a broker, and list its listeners and upstreams. The
 whole file if a frame cannot be read, if there is a second broker, if two entries share a name, if
 bytes follow `DefinitionsEnd`, or if `DefinitionsEnd` is missing.
 
-The definitions come from pamird as a file, not from the relay as messages. That way the relay does
-not control what a netshim does inside its pod: `OpenListener` names a listener, and never a port or
-a file path.
+The definitions come from `pamird` as a file, not from the relay as messages. That way the relay
+does not control what a netshim does inside its pod: `OpenListener` names a listener, and never a
+port or a file path.
 
 ## Stamps
 
