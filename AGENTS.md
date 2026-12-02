@@ -12,6 +12,11 @@
 - DO NOT leak our conversation, prompt, or iteration history into code comments, pull request
   descriptions, or other maintainer-facing prose. Write for readers who have not seen our
   conversation
+- PREFER one plain statement per sentence in comments and documentation, and name the thing being
+  described in the first words. AVOID opening with a `What …` or `Why …` clause, hanging the point
+  off a trailing `, which …` clause, or ending a clause on a preposition, e.g., write "The broker
+  that receives a pod's dialed connections" over "A pod's broker, which its dialed connections are
+  for"
 
 ## Tests
 

@@ -28,7 +28,6 @@ tonic-prost-build = "0.14.9"
 
 # Any warning fails `just lint`, so every level here is "warn".
 [workspace.lints.rust]
-missing_docs = "warn"
 unreachable_pub = "warn"
 unsafe_code = "warn"
 

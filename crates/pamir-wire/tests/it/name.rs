@@ -1,0 +1,132 @@
+use std::{error::Error, fmt::Write};
+
+use insta::assert_snapshot;
+use pamir_wire::name::{ContainerName, Hostname, Namespace, PodName, SocketName};
+
+/// A name must be a DNS label, so it cannot lead a path astray.
+#[test]
+fn a_name_is_a_dns_label() -> Result<(), Box<dyn Error>> {
+    let mut outcomes = String::new();
+    for text in ["a", "ws-3", "", "a/b", "..", "Ws-3", "a_b", "-a", "a-", "é"] {
+        writeln!(outcomes, "{text:?}: {:?}", text.parse::<PodName>())?;
+    }
+    writeln!(
+        outcomes,
+        "63: {}",
+        "n".repeat(63).parse::<PodName>().is_ok()
+    )?;
+    writeln!(outcomes, "64: {:?}", "n".repeat(64).parse::<PodName>())?;
+    writeln!(
+        outcomes,
+        "29: {}",
+        "s".repeat(29).parse::<SocketName>().is_ok()
+    )?;
+    writeln!(outcomes, "30: {:?}", "s".repeat(30).parse::<SocketName>())?;
+    assert_snapshot!(outcomes, @r#"
+    "a": Ok(PodName("a"))
+    "ws-3": Ok(PodName("ws-3"))
+    "": Err(Invalid { maximum: 63 })
+    "a/b": Err(Invalid { maximum: 63 })
+    "..": Err(Invalid { maximum: 63 })
+    "Ws-3": Err(Invalid { maximum: 63 })
+    "a_b": Err(Invalid { maximum: 63 })
+    "-a": Err(Invalid { maximum: 63 })
+    "a-": Err(Invalid { maximum: 63 })
+    "é": Err(Invalid { maximum: 63 })
+    63: true
+    64: Err(Invalid { maximum: 63 })
+    29: true
+    30: Err(Invalid { maximum: 29 })
+    "#);
+    Ok(())
+}
+
+/// A name reserved for one kind of name is still allowed for the others.
+#[test]
+fn each_kind_keeps_its_own_names() -> Result<(), Box<dyn Error>> {
+    let mut outcomes = String::new();
+    for text in ["ingress", "egress", "netshim"] {
+        writeln!(outcomes, "socket {text}: {:?}", text.parse::<SocketName>())?;
+        writeln!(
+            outcomes,
+            "container {text}: {:?}",
+            text.parse::<ContainerName>()
+        )?;
+    }
+    writeln!(outcomes, "{}", "system".parse::<Namespace>()?.is_system())?;
+    writeln!(outcomes, "{}", "yaac".parse::<Namespace>()?.is_system())?;
+    assert_snapshot!(outcomes, @r#"
+    socket ingress: Err(Reserved)
+    container ingress: Ok(ContainerName("ingress"))
+    socket egress: Err(Reserved)
+    container egress: Ok(ContainerName("egress"))
+    socket netshim: Ok(SocketName("netshim"))
+    container netshim: Err(Reserved)
+    true
+    false
+    "#);
+    Ok(())
+}
+
+/// A looked-up name is what a DNS query carries, lowercased. A name that a
+/// dialer would read as an IPv4 address is refused, since a broker's list
+/// would read it as a name. So is a name a program would read as an option.
+#[test]
+fn a_looked_up_name_is_labels_joined_by_dots() -> Result<(), Box<dyn Error>> {
+    let label = "l".repeat(63);
+    let longest = format!("{label}.{label}.{label}.{}", "l".repeat(61));
+    let mut outcomes = String::new();
+    for text in [
+        "db",
+        "_acme-challenge.example.com",
+        "",
+        "Example.com",
+        "example.com.",
+        "example..com",
+        "example.com/path",
+        "1.example",
+        "169.254.169.254",
+        "127.1",
+        "0x7f000001",
+        "0x1.com",
+        "2130706433",
+        "--help",
+        "-v.example",
+        "a.-b",
+    ] {
+        writeln!(outcomes, "{text:?}: {:?}", text.parse::<Hostname>())?;
+    }
+    writeln!(outcomes, "253: {}", longest.parse::<Hostname>().is_ok())?;
+    writeln!(
+        outcomes,
+        "254: {:?}",
+        format!("{longest}l").parse::<Hostname>()
+    )?;
+    writeln!(
+        outcomes,
+        "a label of 64: {:?}",
+        format!("{label}l.com").parse::<Hostname>()
+    )?;
+    assert_snapshot!(outcomes, @r#"
+    "db": Ok(Hostname("db"))
+    "_acme-challenge.example.com": Ok(Hostname("_acme-challenge.example.com"))
+    "": Err(HostnameError)
+    "Example.com": Err(HostnameError)
+    "example.com.": Err(HostnameError)
+    "example..com": Err(HostnameError)
+    "example.com/path": Err(HostnameError)
+    "1.example": Ok(Hostname("1.example"))
+    "169.254.169.254": Err(HostnameError)
+    "127.1": Err(HostnameError)
+    "0x7f000001": Err(HostnameError)
+    "0x1.com": Ok(Hostname("0x1.com"))
+    "2130706433": Err(HostnameError)
+    "--help": Err(HostnameError)
+    "-v.example": Err(HostnameError)
+    "a.-b": Ok(Hostname("a.-b"))
+    253: true
+    254: Err(HostnameError)
+    a label of 64: Err(HostnameError)
+    "#);
+    Ok(())
+}

@@ -687,6 +687,9 @@ version = "0.0.0"
 [[package]]
 name = "pamir-wire"
 version = "0.0.0"
+dependencies = [
+ "insta",
+]
 
 [[package]]
 name = "pamir-worker"

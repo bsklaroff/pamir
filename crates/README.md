@@ -37,7 +37,9 @@ The gRPC API, generated from the schema in `proto/`.
 
 ## [pamir-wire](./pamir-wire)
 
-The header netshim writes the relay, and the type both read a name as.
+The type every program reads a name as, the frames netshim and the relay exchange, the stamp the
+relay writes ahead of a connection it delivers, and the definitions pamird writes for a pod's
+netshim.
 
 ## [pamir-files](./pamir-files)
 
