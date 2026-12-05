@@ -23,7 +23,7 @@ use hyper::{
     service::service_fn,
 };
 use hyper_util::rt::TokioIo;
-use pamir_store::record::{Algorithm, Digest};
+use pamir_image_store::record::{Algorithm, Digest};
 use prost::bytes::Bytes;
 use serde_json::{Value, from_slice};
 use tokio::{net::TcpListener, spawn, task::JoinHandle};

@@ -1,7 +1,7 @@
 use std::{error::Error, fmt::Write};
 
 use insta::assert_snapshot;
-use pamir_wire::name::{ContainerName, Hostname, Namespace, PodName, SocketName};
+use pamir_wire_format::name::{ContainerName, Hostname, Namespace, PodName, SocketName};
 
 /// A name must be a DNS label, so it cannot lead a path astray.
 #[test]

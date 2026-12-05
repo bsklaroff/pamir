@@ -1,5 +1,5 @@
-//! Integration tests of `pamir-wire`, through the interface netshim, the relay,
-//! and pamird use.
+//! Integration tests of `pamir-wire-format`, through the interface netshim, the
+//! relay, and pamird use.
 
 mod definitions;
 mod frame;

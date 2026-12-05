@@ -9,7 +9,7 @@ use pamir_containerd::{
     content::{Writer, read_whole},
     failure::failure,
 };
-use pamir_store::{
+use pamir_image_store::{
     lease::LeaseId,
     record::{Algorithm, Digest},
 };

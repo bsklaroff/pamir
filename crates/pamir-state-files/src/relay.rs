@@ -13,7 +13,7 @@ use std::{
     str::FromStr,
 };
 
-use pamir_wire::name::{self, ContainerName, PodName, SocketName};
+use pamir_wire_format::name::{self, ContainerName, PodName, SocketName};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -84,7 +84,7 @@ pub struct Netshim {
     /// The version of the wire format the netshim speaks. It is kept as a
     /// number, so that a version the relay does not speak is read, and
     /// answered as failed.
-    pub wire: u8,
+    pub wire_format: u8,
 }
 
 /// The form of a listener: a path, whose connections the relay stamps, or a
@@ -288,7 +288,7 @@ impl Pod {
             pod: parts.run.pod.to_string(),
             manager: parts.manager.into(),
             labels: labels_json(&parts.labels),
-            netshim_wire_format: parts.netshim.map(|netshim| netshim.wire),
+            netshim_wire_format: parts.netshim.map(|netshim| netshim.wire_format),
             egress_proxy: parts.egress_proxy.as_ref().map(PodListenerJson::from),
             listeners: parts.listeners.iter().map(ListenerJson::from).collect(),
             upstreams: parts.upstreams.iter().map(UpstreamJson::from).collect(),
@@ -655,7 +655,9 @@ impl PodJson {
             },
             manager: self.manager.into(),
             labels: labels_from(self.labels)?,
-            netshim: self.netshim_wire_format.map(|wire| Netshim { wire }),
+            netshim: self
+                .netshim_wire_format
+                .map(|wire_format| Netshim { wire_format }),
             egress_proxy: self
                 .egress_proxy
                 .map(PodListenerJson::into_listener)

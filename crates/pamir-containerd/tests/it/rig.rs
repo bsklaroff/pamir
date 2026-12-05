@@ -48,7 +48,7 @@ use pamir_containerd::{
     client::{Containerd, DEADLINE},
 };
 use pamir_containerd_fake::Fake;
-use pamir_store::namespace::ContainerdNamespace;
+use pamir_image_store::namespace::ContainerdNamespace;
 use prost::bytes::Bytes;
 use rustix::process::{Pid, Signal, geteuid, getuid, kill_process};
 use tokio::{

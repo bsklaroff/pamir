@@ -1,6 +1,6 @@
 # Wire format
 
-The `pamir-wire` crate has four modules:
+The `pamir-wire-format` crate has four modules:
 
 - `name`: the names every program reads
 - `frame`: the frames netshim and the relay exchange

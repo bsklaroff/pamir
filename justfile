@@ -262,27 +262,27 @@ containerd-schema:
             | sha256sum --check --quiet; \
         cmp "{{ containerd_api_kept }}/{{ googleapis_kept }}" google/rpc/status.proto
 
-# `pamir-store` reads manifests and image configs as containerd does. Each
-# case in `crates/pamir-store/tests/it/manifests/containerd.json` holds a
-# document and the answer containerd's own code gives for it, and the tests
-# hold Pamir's reader to every answer. This recipe runs containerd's code,
-# from `crates/pamir-store/tests/containerd`, over the cases again. The Go
-# installed only fetches the Go named above, held to Go's checksum database.
-# Go keeps that toolchain, the modules it fetches, its build cache, and its
-# config, telemetry included, under `target/`.
+# `pamir-image-store` reads manifests and image configs as containerd does.
+# Each case in `crates/pamir-image-store/tests/it/manifests/containerd.json`
+# holds a document and the answer containerd's own code gives for it, and the
+# tests hold Pamir's reader to every answer. This recipe runs containerd's
+# code, from `crates/pamir-image-store/tests/containerd`, over the cases
+# again. The Go installed only fetches the Go named above, held to Go's
+# checksum database. Go keeps that toolchain, the modules it fetches, its
+# build cache, and its config, telemetry included, under `target/`.
 #
 # Check the recorded answers against containerd's code, or record them anew.
 containerd-answers mode="check":
     mkdir -p "{{ containerd_answers_kept }}/tmp"
     answers=$(mktemp -p "{{ containerd_answers_kept }}" answers-XXXXXX.json); \
         trap 'rm -f "$answers"' EXIT; \
-        (cd crates/pamir-store/tests/containerd \
+        (cd crates/pamir-image-store/tests/containerd \
             && env {{ go_env }} go run . ../it/manifests/containerd.json) > "$answers"; \
         case "{{ mode }}" in \
-            check) diff -u crates/pamir-store/tests/it/manifests/containerd.json "$answers" \
+            check) diff -u crates/pamir-image-store/tests/it/manifests/containerd.json "$answers" \
                 || { echo "the answers are not the ones containerd's code gives: run \`just containerd-answers record\`" >&2; \
                     exit 1; } ;; \
-            record) cp "$answers" crates/pamir-store/tests/it/manifests/containerd.json ;; \
+            record) cp "$answers" crates/pamir-image-store/tests/it/manifests/containerd.json ;; \
             *) echo "the mode is \`check\` or \`record\`" >&2; exit 1 ;; \
         esac
 
@@ -434,11 +434,12 @@ test-system: containerd-release && containerd-answers test-containerd
     mkdir -p "{{ containerd_answers_kept }}/tmp"
     built=$(GOTOOLCHAIN=local go version -m "{{ containerd_kept }}/bin/containerd"); \
         release=$(sed -n 's/^[[:space:]]*build[[:space:]]*DefaultGODEBUG=//p' <<< "$built"); \
-        answers=$(cd crates/pamir-store/tests/containerd \
+        answers=$(cd crates/pamir-image-store/tests/containerd \
             && env {{ go_env }} go list -f '{{{{ .DefaultGODEBUG }}' .); \
         [[ "$release" == "$answers" ]] \
             || { echo "containerd's GODEBUG is \"$release\", and its code's here is \"$answers\":" \
-                "give tests/containerd/go.mod the release's \`go\` line" >&2; exit 1; }; \
+                "give crates/pamir-image-store/tests/containerd/go.mod" \
+                "the release's \`go\` line" >&2; exit 1; }; \
         experiments=$(sed -n 's/^[[:space:]]*build[[:space:]]*GOEXPERIMENT=//p' <<< "$built"); \
         [[ -z "$experiments" ]] \
             || { echo "containerd is built with GOEXPERIMENT=$experiments:" \
@@ -446,16 +447,18 @@ test-system: containerd-release && containerd-answers test-containerd
                 exit 1; }; \
         used=$(awk '$1 == "mod" && $2 == "github.com/containerd/containerd/v2" { print $3 }' \
             <<< "$built"); \
-        here=$(cd crates/pamir-store/tests/containerd \
+        here=$(cd crates/pamir-image-store/tests/containerd \
             && env {{ go_env }} go list -m -f '{{{{ .Version }}' github.com/containerd/containerd/v2); \
         [[ "$used" == "$here" ]] \
             || { echo "the release is containerd $used, and the code that records the answers is" \
-                "$here: give tests/containerd/go.mod the release's version" >&2; exit 1; }; \
+                "$here: give crates/pamir-image-store/tests/containerd/go.mod" \
+                "the release's version" >&2; exit 1; }; \
         for module in github.com/opencontainers/image-spec github.com/opencontainers/go-digest; do \
             used=$(awk -v module="$module" '$1 == "dep" && $2 == module { print $3 }' <<< "$built"); \
-            here=$(cd crates/pamir-store/tests/containerd \
+            here=$(cd crates/pamir-image-store/tests/containerd \
                 && env {{ go_env }} go list -m -f '{{{{ .Version }}' "$module"); \
             [[ "$used" == "$here" ]] \
                 || { echo "containerd reads JSON with $module $used, and its code here with $here:" \
-                    "give tests/containerd/go.mod the release's version" >&2; exit 1; }; \
+                    "give crates/pamir-image-store/tests/containerd/go.mod" \
+                    "the release's version" >&2; exit 1; }; \
         done

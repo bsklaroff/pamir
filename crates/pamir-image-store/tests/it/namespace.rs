@@ -1,8 +1,8 @@
 use std::{collections::BTreeMap, error::Error, fmt::Write};
 
 use insta::assert_snapshot;
-use pamir_store::namespace::{ContainerdNamespace, NAMESPACE_LABEL, take_up};
-use pamir_wire::name::Namespace;
+use pamir_image_store::namespace::{ContainerdNamespace, NAMESPACE_LABEL, take_up};
+use pamir_wire_format::name::Namespace;
 
 /// A namespace's containerd namespace is `pamir-` and the namespace's name.
 /// A containerd namespace's name reads back as Pamir's only in that form.

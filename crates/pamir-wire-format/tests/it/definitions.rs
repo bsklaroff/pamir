@@ -1,7 +1,7 @@
 use std::{error::Error, fmt::Write};
 
 use insta::assert_snapshot;
-use pamir_wire::{
+use pamir_wire_format::{
     definitions::{
         Definitions, EgressProxy, Listener, ListenerForm, Mode, Upstream, UpstreamShape,
     },

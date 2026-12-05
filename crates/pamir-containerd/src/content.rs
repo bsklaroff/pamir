@@ -12,7 +12,7 @@ use std::{
     time::Duration,
 };
 
-use pamir_store::record::Digest;
+use pamir_image_store::record::Digest;
 use prost::bytes::Bytes;
 use tokio::{sync::mpsc, time::timeout};
 use tokio_stream::wrappers::ReceiverStream;

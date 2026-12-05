@@ -1,7 +1,7 @@
 use std::{error::Error, fmt::Write, fs::File};
 
 use insta::assert_snapshot;
-use pamir_store::reserve::{Free, Reserve, Writes, free_bytes, may_begin};
+use pamir_image_store::reserve::{Free, Reserve, Writes, free_bytes, may_begin};
 
 /// An operation may begin unless a filesystem that takes its writes has
 /// less than the reserve free. A push writes content, an unpack snapshots,

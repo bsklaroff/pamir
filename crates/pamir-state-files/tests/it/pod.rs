@@ -8,7 +8,7 @@ use pamir_state_files::{
         Upstream,
     },
 };
-use pamir_wire::name::{Namespace, PodName};
+use pamir_wire_format::name::{Namespace, PodName};
 use serde_json::json;
 
 use crate::{changed, cut_at_every_length, each_field_added_and_removed, labels};
@@ -24,7 +24,7 @@ fn workspace() -> Result<Pod, Box<dyn Error>> {
         },
         manager: Manager::Tenant,
         labels: labels(&[("role", "workspace"), ("project", "atlas")])?,
-        netshim: Some(Netshim { wire: 1 }),
+        netshim: Some(Netshim { wire_format: 1 }),
         egress_proxy: Some(PodListener {
             pod: "proxy".parse()?,
             listener: "egress-in".parse()?,

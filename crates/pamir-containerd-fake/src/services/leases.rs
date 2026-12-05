@@ -5,7 +5,7 @@ use pamir_containerd::api::containerd::services::leases::v1::{
     ListRequest, ListResourcesRequest, ListResourcesResponse, ListResponse, Resource,
     leases_server::Leases,
 };
-use pamir_store::lease::{EXPIRE_LABEL, snapshot_resource};
+use pamir_image_store::lease::{EXPIRE_LABEL, snapshot_resource};
 use tonic::{Request, Response, Status, async_trait};
 
 use super::Service;

@@ -18,7 +18,7 @@ use pamir_containerd::{
     transfer::pull,
 };
 use pamir_containerd_fake::{archive, gzip};
-use pamir_store::{
+use pamir_image_store::{
     lease::{Lease, snapshot_resource, start_lease_id},
     manifest::{chain_keys, diff_ids},
     namespace::ContainerdNamespace,

@@ -10,7 +10,9 @@
 
 use std::collections::BTreeSet;
 
-use pamir_store::lease::{CONTENT_RESOURCE, EXPIRE_LABEL, INGEST_RESOURCE, snapshot_resource};
+use pamir_image_store::lease::{
+    CONTENT_RESOURCE, EXPIRE_LABEL, INGEST_RESOURCE, snapshot_resource,
+};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 use crate::state::{Labels, Namespace, SNAPSHOTTER, State};

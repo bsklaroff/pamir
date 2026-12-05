@@ -1,7 +1,7 @@
 use std::{error::Error, fmt::Write};
 
 use insta::assert_snapshot;
-use pamir_store::record::{Digest, RecordName, Repository, Tag, digest_filter, push_tag};
+use pamir_image_store::record::{Digest, RecordName, Repository, Tag, digest_filter, push_tag};
 
 /// The record names a push, a builder, and a pull write, each read back.
 const NAMES: [&str; 8] = [

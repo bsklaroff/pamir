@@ -16,7 +16,7 @@ use pamir_containerd::api::containerd::{
     },
     types::Mount,
 };
-use pamir_store::lease::snapshot_resource;
+use pamir_image_store::lease::snapshot_resource;
 use tokio_stream::Stream;
 use tonic::{Request, Response, Status, async_trait};
 

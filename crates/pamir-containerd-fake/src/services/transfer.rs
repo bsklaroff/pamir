@@ -17,7 +17,7 @@ use pamir_containerd::api::containerd::{
         transfer::{ImageStore, OciRegistry},
     },
 };
-use pamir_store::{
+use pamir_image_store::{
     lease::{CONTENT_RESOURCE, snapshot_resource},
     manifest::{
         Blob, Form, Platform, chain_keys, collector_labels, diff_ids, is_config_type,

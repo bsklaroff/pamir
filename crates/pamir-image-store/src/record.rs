@@ -1,5 +1,5 @@
-//! The name of an image record in containerd's store: a repository and a
-//! tag, or a repository and a digest.
+//! The name of an image record in containerd's image store: a repository and
+//! a tag, or a repository and a digest.
 //!
 //! containerd keys a record by one string and checks only that the string
 //! is not empty. A repository holds no `:` and no `@`, so a record's name

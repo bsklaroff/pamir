@@ -2,7 +2,7 @@ use std::{error::Error, fmt::Write, path::PathBuf, str};
 
 use insta::assert_snapshot;
 use pamir_state_files::registry::{Key, Limits, Machine, MachineParts, Namespace};
-use pamir_wire::name;
+use pamir_wire_format::name;
 use serde_json::{Value, json};
 
 use crate::{changed, cut_at_every_length, each_field_added_and_removed};
@@ -180,7 +180,7 @@ fn namespaces_files_the_reader_refuses() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// The exact bytes of the machine's file for the registry: the store's
+/// The exact bytes of the machine's file for the registry: the image store's
 /// reserve, and the two directories where containerd keeps its content and
 /// its snapshots.
 #[test]

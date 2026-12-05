@@ -15,7 +15,7 @@ use pamir_containerd::api::containerd::services::content::v1::{
     UpdateResponse, WriteAction, WriteContentRequest, WriteContentResponse,
     content_server::Content,
 };
-use pamir_store::{
+use pamir_image_store::{
     lease::{CONTENT_RESOURCE, INGEST_RESOURCE},
     record::{Algorithm, Digest},
 };

@@ -10,7 +10,7 @@ use pamir_containerd::{
     failure::failure,
     follow::{Followed, follow},
 };
-use pamir_store::record::Digest;
+use pamir_image_store::record::Digest;
 use prost::Message;
 use tokio::time::sleep;
 use tonic::{Code, Status};

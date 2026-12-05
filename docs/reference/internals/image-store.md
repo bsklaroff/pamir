@@ -15,8 +15,8 @@ Three kinds of program write to the store:
   checks a push that comes through its own registry, so a build on the host can use the reserve's
   space or move a tag.
 
-The `pamir-store` crate holds the rules `pamird` and the registry share for the store, so that a
-record either one writes reads the same way to the other. The rules are in five modules:
+The `pamir-image-store` crate holds the rules `pamird` and the registry share for the store, so that
+a record either one writes reads the same way to the other. The rules are in five modules:
 
 - `namespace`: the containerd namespace that corresponds to a Pamir namespace
 - `record`: the name of an image record
@@ -24,10 +24,11 @@ record either one writes reads the same way to the other. The rules are in five 
 - `lease`: the leases Pamir keeps
 - `reserve`: the reserve of free space
 
-`pamir-store` makes no containerd calls. Its caller reads from containerd through
-`pamir-containerd`, passes what it read to a `pamir-store` function, and carries out the answer. For
-example, `pamird` passes `pamir-containerd`'s listing of namespaces to `pamir-store`'s
-`namespace::take_up` function, and makes the namespace if the answer is `Make`.
+`pamir-image-store` makes no containerd calls. Its caller reads from containerd through
+`pamir-containerd`, passes what it read to a `pamir-image-store` function, and carries out the
+answer. For example, `pamird` passes `pamir-containerd`'s listing of namespaces to
+`pamir-image-store`'s `namespace::take_up` function, and makes the namespace if the answer is
+`Make`.
 
 ## containerd namespaces
 
@@ -100,7 +101,7 @@ decides the form:
 
 `manifest::diff_ids` reads an image config's diff ids by the same rules.
 
-`crates/pamir-store/tests/it/manifests/containerd.json` holds documents with the answers
+`crates/pamir-image-store/tests/it/manifests/containerd.json` holds documents with the answers
 containerd's own code gives for them, and the tests hold the reader to those answers. The test's
 snapshot lists every document the reader refuses and containerd reads. `just containerd-answers`
 checks the recorded answers against containerd's code.

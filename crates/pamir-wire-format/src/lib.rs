@@ -1,6 +1,7 @@
-//! Names as every Pamir program reads them, the frames netshim and the relay
-//! exchange, the stamp the relay writes at the start of a connection it
-//! delivers, and the definitions pamird writes for a pod's netshim.
+//! Pamir's wire format: names as every Pamir program reads them, the frames
+//! netshim and the relay exchange, the stamp the relay writes at the start of
+//! a connection it delivers, and the definitions pamird writes for a pod's
+//! netshim.
 //!
 //! Nothing here reads a socket or waits: each reader takes bytes its caller
 //! has read. netshim links this crate into a static program, so it depends

@@ -20,7 +20,7 @@
 
 use std::time::Duration;
 
-use pamir_store::namespace::ContainerdNamespace;
+use pamir_image_store::namespace::ContainerdNamespace;
 use prost_types::Any;
 use tokio::{
     pin, select, spawn,

@@ -25,7 +25,8 @@ The relay, which carries every connection to and from pods.
 
 ## [pamir-registry](./pamir-registry)
 
-The registry, which serves each namespace's registry over containerd's store.
+The registry, which serves each namespace's registry over containerd's image
+store.
 
 ## [pamir-netshim](./pamir-netshim)
 
@@ -35,18 +36,18 @@ The program in a pod's netshim container.
 
 The gRPC API, generated from the schema in `proto/`.
 
-## [pamir-wire](./pamir-wire)
+## [pamir-wire-format](./pamir-wire-format)
 
-The type every program reads a name as, the frames netshim and the relay exchange, the stamp the
-relay writes ahead of a connection it delivers, and the definitions `pamird` writes for a pod's
-netshim.
+Pamir's wire format: the type every program reads a name as, the frames netshim and the relay
+exchange, the stamp the relay writes ahead of a connection it delivers, and the definitions `pamird`
+writes for a pod's netshim.
 
 ## [pamir-state-files](./pamir-state-files)
 
 The formats of the state files Pamir's services leave for each other under `/run/pamir`, and where
 each run of a pod keeps its sockets, FIFOs, and output.
 
-## [pamir-store](./pamir-store)
+## [pamir-image-store](./pamir-image-store)
 
 The rules `pamird` and the registry share for writing containerd's image store.
 

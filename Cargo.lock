@@ -774,8 +774,8 @@ dependencies = [
  "hyper-util",
  "insta",
  "pamir-containerd-fake",
- "pamir-store",
- "pamir-wire",
+ "pamir-image-store",
+ "pamir-wire-format",
  "prost",
  "prost-types",
  "protox",
@@ -795,7 +795,7 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "pamir-containerd",
- "pamir-store",
+ "pamir-image-store",
  "prost",
  "prost-types",
  "rustix",
@@ -824,6 +824,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "pamir-image-store"
+version = "0.0.0"
+dependencies = [
+ "insta",
+ "pamir-wire-format",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+ "time",
+]
+
+[[package]]
 name = "pamir-netshim"
 version = "0.0.0"
 
@@ -840,27 +853,14 @@ name = "pamir-state-files"
 version = "0.0.0"
 dependencies = [
  "insta",
- "pamir-wire",
+ "pamir-wire-format",
  "serde",
  "serde_json",
  "sha2",
 ]
 
 [[package]]
-name = "pamir-store"
-version = "0.0.0"
-dependencies = [
- "insta",
- "pamir-wire",
- "rustix",
- "serde",
- "serde_json",
- "sha2",
- "time",
-]
-
-[[package]]
-name = "pamir-wire"
+name = "pamir-wire-format"
 version = "0.0.0"
 dependencies = [
  "insta",

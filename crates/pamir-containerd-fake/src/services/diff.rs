@@ -6,7 +6,7 @@ use pamir_containerd::api::containerd::{
     },
     types::Descriptor,
 };
-use pamir_store::record::Digest;
+use pamir_image_store::record::Digest;
 use tonic::{Code, Request, Response, Status, async_trait};
 
 use super::Service;

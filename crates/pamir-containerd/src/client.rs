@@ -4,8 +4,8 @@
 //! containerd reads a call's namespace and its lease from two headers
 //! (containerd's source, `pkg/namespaces/grpc.go` and `core/leases/grpc.go`).
 //! A handle sets them on every call made through it, from values that have
-//! passed `pamir-store`'s rules. No call names a namespace or a lease that
-//! breaks those rules. The calls that name no namespace are made through
+//! passed `pamir-image-store`'s rules. No call names a namespace or a lease
+//! that breaks those rules. The calls that name no namespace are made through
 //! [`Containerd`] itself: the namespaces, the version, the plugins, and the
 //! subscription to events.
 
@@ -24,7 +24,7 @@ use std::{
 use http::{HeaderName, HeaderValue, Request, Response};
 use http_body::{Body as HttpBody, Frame, SizeHint};
 use hyper_util::rt::TokioIo;
-use pamir_store::{lease::LeaseId, namespace::ContainerdNamespace};
+use pamir_image_store::{lease::LeaseId, namespace::ContainerdNamespace};
 use prost::bytes::Bytes;
 use tokio::{
     net::UnixStream,

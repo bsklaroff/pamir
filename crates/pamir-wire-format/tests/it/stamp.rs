@@ -5,7 +5,7 @@ use std::{
 };
 
 use insta::assert_snapshot;
-use pamir_wire::stamp::{self, Stamp};
+use pamir_wire_format::stamp::{self, Stamp};
 
 use crate::hex;
 

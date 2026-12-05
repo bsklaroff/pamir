@@ -18,7 +18,7 @@ use pamir_containerd::{
     transfer::pull,
 };
 use pamir_containerd_fake::{archive, gzip, zstd};
-use pamir_store::{
+use pamir_image_store::{
     lease::{Lease, LeaseId, LeaseKind, filter},
     manifest::{Blob, Part, chain_keys, collector_labels, diff_ids, read, snapshot_label},
     record::{Algorithm, Digest},

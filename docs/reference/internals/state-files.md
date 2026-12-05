@@ -23,7 +23,7 @@ read and watch the directories themselves. netshim reads none of these files.
 | `relay::Namespace` | `/run/pamir/relay` | `namespace.<namespace>.json` | from `pamird` to the relay: who may open a namespace's sockets, and its pods' resolvers and connection limit |
 | `relay::Machine` | `/run/pamir/relay` | `machine.json` | from `pamird` to the relay: the host's published ports, and the relay's connection and output limits |
 | `registry::Namespace` | `/run/pamir/registry` | `namespace.<namespace>.json` | from `pamird` to the registry: the keys and limits of a namespace's registry |
-| `registry::Machine` | `/run/pamir/registry` | `machine.json` | from `pamird` to the registry: the store's reserve, and where containerd keeps its data |
+| `registry::Machine` | `/run/pamir/registry` | `machine.json` | from `pamird` to the registry: the image store's reserve, and where containerd keeps its data |
 | `status::Status` | `/run/pamir/relay-status` | `pod.<namespace>.<pod>.<run_number>.json` | from the relay to `pamird`: what the relay did with a run's pod file |
 | `status::Machine` | `/run/pamir/relay-status` | `machine.json` | from the relay to `pamird`: the host's published ports the relay could not bind |
 
@@ -168,7 +168,8 @@ containerd namespace `pamir-<namespace>`.
 
 ### `registry::Machine`
 
-From `pamird` to the registry: the store's reserve, and where containerd keeps its data.
+From `pamird` to the registry: the [image store's reserve](image-store.md#the-reserve), and where
+containerd keeps its data.
 
 ```json
 {
@@ -181,7 +182,7 @@ From `pamird` to the registry: the store's reserve, and where containerd keeps i
 
 | Field | Value | Meaning |
 |---|---|---|
-| `reserve_bytes` | bytes | the free space the store keeps back, and the registry refuses a push while less is free |
+| `reserve_bytes` | bytes | the free space the image store keeps back, and the registry refuses a push while less is free |
 | `content_directory` | an absolute path | where containerd keeps its content |
 | `snapshots_directory` | an absolute path | where containerd keeps its snapshots |
 
@@ -270,7 +271,7 @@ work out each path with the functions in `paths`, so the two cannot disagree.
 | Path | Holds |
 |---|---|
 | `/run/pamir/sockets/<namespace>.<pod>.<run_number>` | the run's sockets |
-| `/run/pamir/output/<namespace>.<pod>.<run_number>/<container>.stdout` and `.stderr` | the named pipes (FIFOs) that receive each container's output and errors, written by containerd's shim and read by the relay; netshim's pipes are named `netshim`, a name `pamir-wire` reserves |
+| `/run/pamir/output/<namespace>.<pod>.<run_number>/<container>.stdout` and `.stderr` | the named pipes (FIFOs) that receive each container's output and errors, written by containerd's shim and read by the relay; netshim's pipes are named `netshim`, a name `pamir-wire-format` reserves |
 | `/var/lib/pamir/logs/<namespace>.<pod>.<run_number>` | the log files the relay writes from those pipes |
 | `/run/pamir/ns/<namespace>/api.sock` and `registry.sock` | the namespace's management API and registry |
 

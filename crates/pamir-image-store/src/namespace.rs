@@ -14,7 +14,7 @@ use std::{
     str::FromStr,
 };
 
-use pamir_wire::name::Namespace;
+use pamir_wire_format::name::Namespace;
 
 /// The label Pamir writes on a containerd namespace it makes. The label's
 /// value is the Pamir namespace's name.

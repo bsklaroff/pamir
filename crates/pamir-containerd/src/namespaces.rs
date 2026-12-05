@@ -7,14 +7,14 @@
 
 use std::collections::BTreeMap;
 
-use pamir_store::namespace::ContainerdNamespace;
+use pamir_image_store::namespace::ContainerdNamespace;
 use tonic::Status;
 
 use crate::{api::containerd::services::namespaces::v1::ListNamespacesRequest, client::Containerd};
 
 /// Finds a namespace in containerd's listing. The answer is the namespace's
 /// labels, or `None` where the listing does not name it.
-/// [`pamir_store::namespace::take_up`] decides from this answer.
+/// [`pamir_image_store::namespace::take_up`] decides from this answer.
 pub async fn found(
     containerd: &Containerd,
     namespace: &ContainerdNamespace,

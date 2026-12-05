@@ -58,7 +58,7 @@ on a client that a program's `Containerd` returns, itself or through a handle:
 | `Namespaced::content` | `read`, `info`, `update`, `list_statuses`, `abort` | reading a small blob whole, reading a blob's record, setting its labels, listing uploads, and giving one up |
 | `Unbounded::content` | `write`, `read` | writing a blob, and reading one as a stream |
 | `Namespaced::images` | `create`, `get`, `list`, `delete` | image records |
-| `Namespaced::leases` | `create`, `delete`, `list`, `list_resources`, `delete_resource` | the leases that keep blobs and snapshots from containerd's garbage collector, found by `lease::filter` |
+| `Namespaced::leases` | `create`, `delete`, `list`, `list_resources`, `delete_resource` | the leases that keep blobs and snapshots from containerd's garbage collector, found by `pamir-image-store`'s [`lease::filter`](image-store.md#leases) |
 | `Namespaced::snapshots` | `prepare`, `commit`, `stat` | layers' snapshots, and containers' writable layers |
 | `Unbounded::diff` | `apply` | writing a layer's files into a snapshot |
 | `Unbounded::transfer` | `transfer` | pulling an image from a registry, unpacked, with the request `transfer::pull` makes |

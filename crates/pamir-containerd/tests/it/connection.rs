@@ -16,7 +16,7 @@ use pamir_containerd::{
     content::Writer,
     namespaces::found,
 };
-use pamir_store::{
+use pamir_image_store::{
     lease::{EXPIRE_LABEL, Expiry, Lease, start_lease_id},
     namespace::take_up,
     record::Digest,
@@ -349,7 +349,7 @@ async fn a_listing_is_filtered_as_containerd_filters_it() -> Outcome {
         listed(&["id==one", "id==two"]).await
     )?;
     // containerd reads a label's name with a `/` only in quotes, as
-    // `pamir-store`'s `filter` writes it.
+    // `pamir-image-store`'s `filter` writes it.
     writeln!(
         outcomes,
         "labels.pamir.dev/lease==unpack: {}",

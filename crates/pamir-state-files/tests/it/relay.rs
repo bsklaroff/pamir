@@ -13,7 +13,7 @@ use pamir_state_files::{
         PortTarget, PublishedPort,
     },
 };
-use pamir_wire::name;
+use pamir_wire_format::name;
 use serde_json::json;
 
 use crate::{changed, cut_at_every_length, each_field_added_and_removed, labels};

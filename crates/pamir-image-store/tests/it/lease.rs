@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, error::Error, fmt::Write};
 
 use insta::assert_snapshot;
-use pamir_store::lease::{
+use pamir_image_store::lease::{
     CONTENT_RESOURCE, EXPIRE_LABEL, Expiry, INGEST_RESOURCE, LEASE_LABEL, Lease, LeaseId,
     LeaseKind, REPOSITORY_LABEL, filter, snapshot_resource, start_lease_id,
 };

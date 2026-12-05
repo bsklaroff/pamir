@@ -22,10 +22,10 @@ insta = "1.49.0"
 insta-cmd = "0.7.0"
 pamir-containerd = { path = "crates/pamir-containerd" }
 pamir-containerd-fake = { path = "crates/pamir-containerd-fake" }
+pamir-image-store = { path = "crates/pamir-image-store" }
 pamir-registry = { path = "crates/pamir-registry" }
 pamir-relay = { path = "crates/pamir-relay" }
-pamir-store = { path = "crates/pamir-store" }
-pamir-wire = { path = "crates/pamir-wire" }
+pamir-wire-format = { path = "crates/pamir-wire-format" }
 pamird = { path = "crates/pamird" }
 prost = "0.14.6"
 prost-reflect = "0.16.5"

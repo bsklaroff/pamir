@@ -1,5 +1,5 @@
 [package]
-name = "pamir-store"
+name = "pamir-image-store"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-pamir-wire.workspace = true
+pamir-wire-format.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }

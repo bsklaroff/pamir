@@ -1,7 +1,7 @@
 use std::{error::Error, fmt::Write, net::Ipv4Addr};
 
 use insta::assert_snapshot;
-use pamir_wire::frame::{
+use pamir_wire_format::frame::{
     self, FramingError, NetshimControl, NetshimOpen, RelayControl, RelayOpen, Version,
 };
 

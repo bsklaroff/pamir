@@ -1,7 +1,7 @@
 use std::{error::Error, fmt::Write, fs, path::Path, str::from_utf8};
 
 use insta::assert_snapshot;
-use pamir_store::{
+use pamir_image_store::{
     manifest::{Manifest, chain_keys, collector_labels, diff_ids, read, snapshot_label},
     record::Digest,
 };

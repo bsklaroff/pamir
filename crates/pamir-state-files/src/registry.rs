@@ -3,7 +3,7 @@
 //!
 //! A namespace's file names no containerd namespace. The registry works that
 //! out from the namespace's name, by the rule it shares with pamird in
-//! `pamir-store`, so no file can name another.
+//! `pamir-image-store`, so no file can name another.
 
 use std::{
     fmt::{self, Display, Formatter},
@@ -11,7 +11,7 @@ use std::{
     str::FromStr,
 };
 
-use pamir_wire::name;
+use pamir_wire_format::name;
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -176,8 +176,8 @@ impl Namespace {
 /// cannot give one in the other's place.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MachineParts {
-    /// The free space the store holds back. While less is free the registry
-    /// refuses a push.
+    /// The free space the image store holds back. While less is free the
+    /// registry refuses a push.
     pub reserve_bytes: u64,
     /// The directory that holds containerd's content.
     pub content_directory: PathBuf,
@@ -211,8 +211,8 @@ impl Machine {
         })
     }
 
-    /// The free space the store holds back. While less is free the registry
-    /// refuses a push.
+    /// The free space the image store holds back. While less is free the
+    /// registry refuses a push.
     pub fn reserve_bytes(&self) -> u64 {
         self.reserve_bytes
     }

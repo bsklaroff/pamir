@@ -5,7 +5,7 @@ use pamir_containerd::api::containerd::services::images::v1::{
     Image, ImageCreate, ListImagesRequest, ListImagesResponse, UpdateImageRequest,
     UpdateImageResponse, images_server::Images,
 };
-use pamir_store::lease::EXPIRE_LABEL;
+use pamir_image_store::lease::EXPIRE_LABEL;
 use tonic::{Request, Response, Status, async_trait};
 
 use super::{Service, valid_digest};
