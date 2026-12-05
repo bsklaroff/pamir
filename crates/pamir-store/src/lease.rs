@@ -20,7 +20,7 @@ use time::{Duration, OffsetDateTime, format_description::well_known::Rfc3339};
 use crate::record::Repository;
 
 /// The label that marks a lease Pamir made. The label's value is the lease's
-/// kind: `start`, `unpack` or `upload`.
+/// kind: `start`, `unpack`, or `upload`.
 pub const LEASE_LABEL: &str = "pamir.dev/lease";
 
 /// The label that carries the repository of an upload's lease.
@@ -45,7 +45,7 @@ pub fn snapshot_resource(snapshotter: &str) -> String {
     format!("snapshots/{snapshotter}")
 }
 
-/// A lease's id: 1 to 76 ASCII letters, digits, `-`, `_` and `.`.
+/// A lease's id: 1 to 76 ASCII letters, digits, `-`, `_`, and `.`.
 ///
 /// The client sends the id as a header with every call made under the lease,
 /// so the id holds nothing a header's value could not. containerd's metadata
@@ -73,7 +73,7 @@ impl Display for LeaseIdError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "a lease's id has 1 to {} ASCII letters, digits, `-`, `_` and `.`",
+            "a lease's id has 1 to {} ASCII letters, digits, `-`, `_`, and `.`",
             LeaseId::MAXIMUM_LENGTH
         )
     }
@@ -137,7 +137,7 @@ impl Expiry {
 impl Display for Expiry {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         // An expiry holds at most the year 9999's last second, as `from_unix`
-        // clamps it. The `i64`, the sum and the four digits of the year all
+        // clamps it. The `i64`, the sum, and the four digits of the year all
         // hold that.
         let seconds = i64::try_from(self.0).unwrap_or_default();
         let time = OffsetDateTime::UNIX_EPOCH + Duration::seconds(seconds);
@@ -172,7 +172,7 @@ impl FromStr for Expiry {
     type Err = ExpiryError;
 
     /// Reads exactly the form [`Expiry`] writes. An offset other than `Z`, a
-    /// fraction of a second and a date the calendar does not have are
+    /// fraction of a second, and a date the calendar does not have are
     /// refused.
     fn from_str(text: &str) -> Result<Self, ExpiryError> {
         let time = OffsetDateTime::parse(text, &Rfc3339).map_err(|_| ExpiryError)?;

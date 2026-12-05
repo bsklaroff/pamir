@@ -1,8 +1,8 @@
 //! Generates containerd's API as Rust code from the schema under `proto/`.
 //!
 //! The schema comes from containerd, copied at one release. `proto/README.md`
-//! names that release. protox compiles the schema, as it does Pamir's in
-//! `pamir-api`, so a build needs no `protoc` on the machine.
+//! names that release. protox compiles the schema, as it compiles Pamir's
+//! schema in `pamir-api`, so a build needs no `protoc` on the machine.
 //!
 //! Every `.proto` file is compiled, so the copy is checked whole. A client
 //! and a server are generated for each service: Pamir's programs use the

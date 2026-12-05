@@ -1,10 +1,10 @@
-//! containerd's transfer service, for the one transfer Pamir asks of it: a
-//! pull for linux/amd64 from a registry into the image store, unpacked into
+//! containerd's transfer service, for the one transfer Pamir asks of it: a pull
+//! for linux/amd64 from a registry into the image store, unpacked into
 //! overlayfs. The registry is the images a test gave the fake, each as its
-//! blobs. The pull follows containerd's (`core/transfer/local/pull.go`,
-//! `core/transfer/image/imagestore.go` and `core/unpack/unpacker.go`). A
-//! pull the fake does not model, such as one of an image for another
-//! platform, is answered as unimplemented. See
+//! blobs. The pull follows containerd's own pull
+//! (`core/transfer/local/pull.go`, `core/transfer/image/imagestore.go`, and
+//! `core/unpack/unpacker.go`). A pull the fake does not model, such as one of
+//! an image for another platform, is answered as unimplemented. See
 //! `docs/reference/internals/containerd.md`.
 
 use pamir_containerd::api::containerd::{
@@ -396,7 +396,7 @@ impl Transfer for Service {
             registry: &remote.blobs,
         };
 
-        // Each image's config, its bytes and its layers, for the unpack once
+        // Each image's config, its bytes, and its layers, for the unpack once
         // every manifest is fetched.
         let mut images: Vec<(Blob, Bytes, Vec<Blob>)> = Vec::new();
         let top_size = u64::try_from(top.len()).unwrap_or(u64::MAX);

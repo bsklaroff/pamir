@@ -20,7 +20,7 @@ impl Introspection for Service {
     /// snapshotter, each with the directory it keeps, and the metadata
     /// store, with the way content is shared between namespaces
     /// (containerd's source, `plugins/content/local/plugin`,
-    /// `plugins/snapshots/overlay/plugin` and `plugins/metadata`).
+    /// `plugins/snapshots/overlay/plugin`, and `plugins/metadata`).
     ///
     /// The list also holds the device-mapper snapshotter, as one that did
     /// not load. containerd loads no device-mapper snapshotter unless its

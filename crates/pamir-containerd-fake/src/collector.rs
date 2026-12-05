@@ -64,9 +64,9 @@ fn named(labels: &Labels, blobs: &mut Vec<String>, snapshots: &mut Vec<String>) 
 }
 
 /// Reads a lease's end, RFC 3339, as nanoseconds since the Unix epoch.
-/// containerd reads it with Go's `time.Parse`, and Go takes a few forms
-/// beside RFC 3339's. The fake refuses a lease with an end it cannot read
-/// as unimplemented, so each lease it keeps has an end that reads.
+/// containerd reads it with Go's `time.Parse`, and Go takes a few forms beside
+/// the ones RFC 3339 defines. The fake refuses a lease with an end it cannot
+/// read as unimplemented, so each lease it keeps has an end that reads.
 pub(crate) fn end(text: &str) -> Option<i128> {
     OffsetDateTime::parse(text, &Rfc3339)
         .ok()

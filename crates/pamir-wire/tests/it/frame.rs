@@ -12,7 +12,7 @@ use crate::hex;
 /// never change.
 #[test]
 fn what_netshim_opens_a_connection_with() -> Result<(), Box<dyn Error>> {
-    let named = NetshimOpen::Broker {
+    let named = NetshimOpen::EgressProxy {
         address: Ipv4Addr::new(240, 0, 0, 7),
         port: 443.try_into()?,
         name: Some("example.com".parse()?),
@@ -28,7 +28,7 @@ fn what_netshim_opens_a_connection_with() -> Result<(), Box<dyn Error>> {
         .ok_or("a frame begins with its framing")?;
     assert_eq!(NetshimOpen::header(*framing)?.fields(fields)?, named);
 
-    let unnamed = NetshimOpen::Broker {
+    let unnamed = NetshimOpen::EgressProxy {
         address: Ipv4Addr::new(93, 184, 216, 34),
         port: 22.try_into()?,
         name: None,

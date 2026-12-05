@@ -35,7 +35,7 @@ use crate::{
 };
 
 /// An image of one layer that holds a program at `/bin/busybox`, as the
-/// blobs a registry serves: the manifest, the config and the layer.
+/// blobs a registry serves: the manifest, the config, and the layer.
 fn image(program: &[u8]) -> Result<[Bytes; 3], Box<dyn Error>> {
     let files = archive(&[("bin/busybox", program)])?;
     let layer = Bytes::from(gzip(&files)?);
@@ -130,8 +130,8 @@ async fn told(followed: &mut Receiver<Followed>, killed: bool) -> Result<String,
 ///
 /// The layer prepared for a container is kept by the namespace's start lease
 /// until the container that names it exists, and afterwards by the container.
-/// One prepared under no lease is the collector's to take, and so is the
-/// container's once the container is gone. A task's exit arrives as an
+/// The collector may take a layer prepared under no lease, and the
+/// container's layer once the container is gone. A task's exit arrives as an
 /// event, and so does a kill for want of memory, before or after the exit.
 /// A task is deleted before its container.
 ///

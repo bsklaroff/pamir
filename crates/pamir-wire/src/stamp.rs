@@ -52,7 +52,8 @@ const ADDRESSES_LENGTH: usize = 12;
 /// The caller of a delivered connection, as the relay knows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Stamp {
-    /// A connection a pod's program dialed, delivered to the pod's broker.
+    /// A connection a pod's program dialed, delivered to the pod's egress
+    /// proxy.
     Outbound {
         pod: PodName,
         address: Ipv4Addr,

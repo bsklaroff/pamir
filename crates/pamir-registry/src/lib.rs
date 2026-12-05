@@ -1,5 +1,5 @@
 //! The registry serves each namespace's registry over containerd's store.
-//! It reads what it may serve from the files pamird writes under
+//! It reads what it may serve from the state files pamird writes under
 //! `/run/pamir/registry`, and no pushed byte passes through pamird.
 //!
 //! It holds containerd's socket, so it runs as root, with no capability.

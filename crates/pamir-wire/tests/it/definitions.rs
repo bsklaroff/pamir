@@ -2,7 +2,9 @@ use std::{error::Error, fmt::Write};
 
 use insta::assert_snapshot;
 use pamir_wire::{
-    definitions::{Broker, Definitions, Listener, ListenerForm, Mode, Upstream, UpstreamShape},
+    definitions::{
+        Definitions, EgressProxy, Listener, ListenerForm, Mode, Upstream, UpstreamShape,
+    },
     frame::Version,
 };
 
@@ -13,7 +15,7 @@ use crate::hex;
 fn definitions_as_bytes() -> Result<(), Box<dyn Error>> {
     let mode = Mode::new(0o660).ok_or("a mode of permission bits")?;
     let definitions = Definitions::new(
-        Some(Broker {
+        Some(EgressProxy {
             name_limit: 131_072.try_into()?,
         }),
         vec![
@@ -116,7 +118,7 @@ fn definitions_netshim_cannot_act_on_are_refused() -> Result<(), Box<dyn Error>>
     let mut outcomes = String::new();
     for (what, bytes) in [
         (
-            "a second broker",
+            "a second egress proxy",
             b"\x01\x40\x00\x04\x00\x02\x00\x00\x01\x40\x00\x04\x00\x02\x00\x00\x01\x4f\x00\x00"
                 .as_slice(),
         ),
@@ -146,7 +148,7 @@ fn definitions_netshim_cannot_act_on_are_refused() -> Result<(), Box<dyn Error>>
         writeln!(outcomes, "{what}: {:?}", Definitions::read(bytes))?;
     }
     assert_snapshot!(outcomes, @r#"
-    a second broker: Err(SecondBroker { frame: 1 })
+    a second egress proxy: Err(SecondEgressProxy { frame: 1 })
     a listener and an upstream under one name: Err(Duplicate { name: SocketName("api") })
     a port of 0: Err(Field { frame: 0, error: Zero })
     a mode with more than permission bits: Err(Field { frame: 0, error: Mode })

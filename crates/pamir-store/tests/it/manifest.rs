@@ -70,9 +70,9 @@ fn manifest_answer(manifest: &Manifest) -> Value {
 /// Each case in `manifests/containerd.json` holds a document and the answer
 /// containerd's own code gives for it. `just containerd-answers` records the
 /// answers. A manifest's answer is the blobs containerd reads and the labels
-/// its client writes for them, and a config's is its diff ids. Pamir refuses
-/// a case, or gives containerd's answer. Go writes a refusal's text, and the
-/// text is not compared.
+/// its client writes for them, and a config's answer is its diff ids. Pamir
+/// refuses a case, or gives containerd's answer. Go writes a refusal's text,
+/// and the text is not compared.
 ///
 /// Pamir refuses some documents containerd reads, where Go's reader is
 /// looser than a strict one: a field twice, a field in another case, bytes
@@ -214,8 +214,8 @@ fn a_refusal_says_why() -> Result<(), Box<dyn Error>> {
         )?;
     }
     assert_snapshot!(outcomes, @r#"
-    bytes: the media type "application/octet-stream" is neither a manifest's nor an index's
-    a space before the parameters: the media type "application/vnd.oci.image.manifest.v1+json ;charset=utf-8" is neither a manifest's nor an index's
+    bytes: the media type "application/octet-stream" is not a manifest's or an index's media type
+    a space before the parameters: the media type "application/vnd.oci.image.manifest.v1+json ;charset=utf-8" is not a manifest's or an index's media type
     schema 1: a manifest of schema 1 is not read
     both forms: a manifest was expected, and an index found
     a size above i64: the document holds a size above 9223372036854775807
@@ -223,7 +223,7 @@ fn a_refusal_says_why() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// Each blob is read with its part: the config, a layer or an index's
+/// Each blob is read with its part: the config, a layer, or an index's
 /// manifest, each of the last two with its place counted from 0.
 #[test]
 fn each_blob_is_read_with_its_part() -> Result<(), Box<dyn Error>> {
@@ -255,7 +255,7 @@ fn each_blob_is_read_with_its_part() -> Result<(), Box<dyn Error>> {
 }
 
 /// A layer's snapshot is keyed by its chain: the first layer's key is its
-/// diff id, and each later key is the SHA-256 of the key before it, a space
+/// diff id, and each later key is the SHA-256 of the key before it, a space,
 /// and the layer's diff id. containerd and BuildKit compute the same keys.
 #[test]
 fn a_chain_key_names_a_layer_over_those_below_it() -> Result<(), Box<dyn Error>> {

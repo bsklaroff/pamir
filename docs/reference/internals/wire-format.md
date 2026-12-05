@@ -9,8 +9,8 @@ The `pamir-wire` crate has four modules:
 
 ## Frames and stamps
 
-Frames are private to Pamir. A frame is a small binary message: a version, a kind, a length and
-that kind's fields. Only netshim, the relay and `pamird` read or write frames. Frames are used in
+Frames are private to Pamir. A frame is a small binary message: a version, a kind, a length, and
+that kind's fields. Only netshim, the relay, and `pamird` read or write frames. Frames are used in
 three places:
 
 - **At the start of a connection.** Every connection between netshim and the relay starts with one
@@ -18,8 +18,8 @@ three places:
 - **On the control connection.** The relay and netshim keep each other up to date with frames sent
   on it.
 - **In the file of definitions for netshim.** `pamird` writes one file for each pod, and the pod's
-  netshim reads it at its start. The file tells netshim whether the pod has a broker, and lists the
-  pod's listeners and upstreams. Its kinds of frame are used nowhere else.
+  netshim reads it at its start. The file tells netshim whether the pod has an egress proxy, and
+  lists the pod's listeners and upstreams. Its kinds of frame are used nowhere else.
 
 Stamps are public. A stamp is a PROXY protocol v2 header that the relay writes at the start of a
 connection it delivers. It tells the receiving program who is calling. Any program can read a stamp,
@@ -36,11 +36,11 @@ moves the stamp on to the program with the rest of the bytes, without reading it
 
 ## Names
 
-Namespaces, pods, containers, listeners and upstreams are named by whoever uses Pamir: an operator,
+Namespaces, pods, containers, listeners, and upstreams are named by whoever uses Pamir: an operator,
 or a program that starts pods through the API. Pamir puts each of these names into file paths, so
-each must be a DNS label: lowercase letters, digits and `-`, beginning and ending with a letter or a
-digit. A label has no `/` and no `.`, so a name cannot lead out of its directory. A namespace's name
-also has no two hyphens in a row, as containerd refuses a namespace with `--` in it.
+each must be a DNS label: lowercase letters, digits, and `-`, beginning and ending with a letter or
+a digit. A label has no `/` and no `.`, so a name cannot lead out of its directory. A namespace's
+name also has no two hyphens in a row, as containerd refuses a namespace with `--` in it.
 
 | Type | Names | At most | Reserved for Pamir |
 |---|---|---|---|
@@ -64,13 +64,13 @@ a person chooses it, while a pod's name is usually generated.
 └───────── framing ──────────┘
 ```
 
-Numbers are big-endian. An address, a count, an owner and a group are 4 bytes each, and a port and a
-mode are 2. A name field is one byte of length and then the name's bytes, and an absent name has a
+Numbers are big-endian. An address, a count, an owner, and a group are 4 bytes each, and a port and
+a mode are 2. A name field is one byte of length and then the name's bytes, and an absent name has a
 length of 0.
 
 | Number | Kind | From | Fields |
 |---|---|---|---|
-| `0x01` | `OpenBroker` | netshim, opening | the address and port a program dialed, the port never 0; the name it looked up, if any |
+| `0x01` | `OpenEgressProxy` | netshim, opening | the address and port a program dialed, the port never 0; the name it looked up, if any |
 | `0x02` | `OpenUpstream` | netshim, opening | the upstream; the pod whose file was opened, if it is a directory |
 | `0x10` | `OpenListener` | the relay, opening | the listener |
 | `0x11` | `OpenControl` | the relay, opening | none |
@@ -82,10 +82,10 @@ length of 0.
 | `0x31` | `ListenerUnbound` | netshim, on control | the listener |
 | `0x32` | `ListenersReported` | netshim, on control | none |
 | `0x33` | `DnsLookupsRefused` | netshim, on control | a count, never 0 |
-| `0x40` | `DefineBroker` | `pamird`, in a pod's definitions | the most names netshim keeps, never 0 |
+| `0x40` | `DefineEgressProxy` | `pamird`, in a pod's definitions | the most names netshim keeps, never 0 |
 | `0x41` | `DefinePathListener` | `pamird`, in a pod's definitions | the listener |
 | `0x42` | `DefinePortListener` | `pamird`, in a pod's definitions | the listener; its loopback port, never 0 |
-| `0x43` | `DefineUpstreamFile` | `pamird`, in a pod's definitions | the upstream; its file's owner, group and mode, where a mode is permission bits only |
+| `0x43` | `DefineUpstreamFile` | `pamird`, in a pod's definitions | the upstream; its file's owner, group, and mode, where a mode is permission bits only |
 | `0x44` | `DefineUpstreamFileAtStart` | `pamird`, in a pod's definitions | the same |
 | `0x45` | `DefineUpstreamDirectory` | `pamird`, in a pod's definitions | the same, for each file in it |
 | `0x4F` | `DefinitionsEnd` | `pamird`, in a pod's definitions | none |
@@ -96,9 +96,9 @@ the crate after a newer one is added. Any change to the bytes is a new version.
 ## Definitions
 
 A pod's definitions are one file made of the `Define` frames above and ended by `DefinitionsEnd`.
-They say whether the pod has a broker, and list its listeners and upstreams. The reader refuses the
-whole file if a frame cannot be read, if there is a second broker, if two entries share a name, if
-bytes follow `DefinitionsEnd`, or if `DefinitionsEnd` is missing.
+They say whether the pod has an egress proxy, and list its listeners and upstreams. The reader
+refuses the whole file if a frame cannot be read, if there is a second egress proxy, if two entries
+share a name, if bytes follow `DefinitionsEnd`, or if `DefinitionsEnd` is missing.
 
 The definitions come from `pamird` as a file, not from the relay as messages. That way the relay
 does not control what a netshim does inside its pod: `OpenListener` names a listener, and never a
@@ -107,12 +107,12 @@ port or a file path.
 ## Stamps
 
 A stamp is a PROXY protocol v2 header, so a stock proxy can read it. It uses version 2 with the
-PROXY command, IPv4 and a stream. Pamir's custom fields follow the addresses. Each custom field is a
-type, two bytes of length and a value.
+PROXY command, IPv4, and a stream. Pamir's custom fields follow the addresses. Each custom field is
+a type, two bytes of length, and a value.
 
 The relay writes a stamp when it delivers a connection to a path listener, or to the namespace's
-management API or registry. A listener that is a port gets no stamp, because a program that can only
-listen on a port cannot read one. The control connection carries none either.
+management API or registry. A listener that is a port gets no stamp, since any program in the pod
+could dial the port and write one. The control connection carries none either.
 
 The relay stamps four kinds of connection:
 
@@ -127,10 +127,11 @@ The relay stamps four kinds of connection:
 a connection whose header has no address.
 
 Transparent egress is a setting in a pod's spec. With it, the pod's netshim takes every TCP
-connection the pod's programs dial, and the relay delivers each one to the broker the spec names. A
-broker is a program of the user's in another pod of the same namespace, and it reads the stamp to
-decide what to do with the connection.
+connection the pod's programs dial, and the relay delivers each one to the egress proxy the spec
+names. An egress proxy is a user's program in another pod of the same namespace, and it reads the
+stamp to decide what to do with the connection.
 
-A published port is a port on the host that Pamir's config maps to a pod's listener. The relay binds
-the port and delivers each connection it accepts to that listener, stamped with the address and port
-that accepted it. The stamp also carries the peer's address, unless the port is on loopback.
+A published port is a port on the host that Pamir's config maps to a pod's listener or to the
+namespace's registry. The relay binds the port and delivers each connection it accepts there,
+stamped with the address and port that accepted it. The stamp also carries the peer's address,
+unless the port is on loopback.

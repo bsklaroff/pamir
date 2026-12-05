@@ -1,5 +1,5 @@
 //! The names that users of Pamir give to namespaces, pods, containers,
-//! listeners and upstreams, and the names a program in a pod looks up.
+//! listeners, and upstreams, and the names a program in a pod looks up.
 //!
 //! Pamir puts a name of the first kind into file paths, so it must be a DNS
 //! label. A label has no `/` and no `.`, so it cannot lead out of its
@@ -38,7 +38,7 @@ impl Display for NameError {
         match self {
             Self::Invalid { maximum } => write!(
                 formatter,
-                "a name of this kind has 1 to {maximum} lowercase letters, digits and `-`, and \
+                "a name of this kind has 1 to {maximum} lowercase letters, digits, and `-`, and \
                  begins and ends with a letter or a digit"
             ),
             Self::Reserved => formatter.write_str("the name is reserved for Pamir's own use"),
@@ -161,10 +161,11 @@ name! {
 }
 
 /// A name a program in a pod looked up: labels of 1 to 63 lowercase
-/// letters, digits, `-` and `_`, joined by single dots.
+/// letters, digits, `-`, and `_`, joined by single dots.
 ///
-/// A broker decides whether to allow a connection by this name, so the name
-/// cannot hold anything a broker's list could read two ways. Two rules follow:
+/// An egress proxy decides whether to allow a connection by this name, so the
+/// name cannot hold anything an egress proxy's list could read two ways. Two
+/// rules follow:
 ///
 /// - The last label is never a number. A dialer would otherwise read a name
 ///   such as `127.1` or `0x7f000001` as an IPv4 address.

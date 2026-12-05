@@ -1,5 +1,5 @@
-//! A pod's definitions: whether the pod has a broker, and the pod's listeners
-//! and upstreams.
+//! A pod's definitions: whether the pod has an egress proxy, and the pod's
+//! listeners and upstreams.
 //!
 //! pamird writes the definitions for the pod's netshim as one file, before
 //! netshim starts. The file is a series of frames, of kinds the [`frame`] module
@@ -20,9 +20,9 @@ use crate::{
     write_name,
 };
 
-/// The broker that receives the connections a pod's programs dial.
+/// The egress proxy that receives the connections a pod's programs dial.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Broker {
+pub struct EgressProxy {
     pub name_limit: NonZeroU32,
 }
 
@@ -88,7 +88,7 @@ impl Mode {
 /// name, since they share `/run/pod`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Definitions {
-    broker: Option<Broker>,
+    egress_proxy: Option<EgressProxy>,
     listeners: Vec<Listener>,
     upstreams: Vec<Upstream>,
 }
@@ -102,8 +102,8 @@ pub enum DefinitionsError {
     Field { frame: usize, error: FieldError },
     /// The file ends part way through a frame.
     Cut { frame: usize },
-    /// A second frame says the pod has a broker.
-    SecondBroker { frame: usize },
+    /// A second frame says the pod has an egress proxy.
+    SecondEgressProxy { frame: usize },
     /// Two of the listeners and upstreams have one name.
     Duplicate { name: SocketName },
     /// Bytes follow the frame that ends the file.
@@ -118,8 +118,8 @@ impl Display for DefinitionsError {
             Self::Framing { frame, error } => write!(formatter, "frame {frame}: {error}"),
             Self::Field { frame, error } => write!(formatter, "frame {frame}: {error}"),
             Self::Cut { frame } => write!(formatter, "the file ends within frame {frame}"),
-            Self::SecondBroker { frame } => {
-                write!(formatter, "frame {frame} is a second broker")
+            Self::SecondEgressProxy { frame } => {
+                write!(formatter, "frame {frame} is a second egress proxy")
             }
             Self::Duplicate { name } => write!(
                 formatter,
@@ -139,7 +139,7 @@ impl Definitions {
 
     /// Fails if two of the listeners and upstreams share a name.
     pub fn new(
-        broker: Option<Broker>,
+        egress_proxy: Option<EgressProxy>,
         listeners: Vec<Listener>,
         upstreams: Vec<Upstream>,
     ) -> Result<Self, DefinitionsError> {
@@ -157,14 +157,14 @@ impl Definitions {
             return Err(DefinitionsError::Duplicate { name: name.clone() });
         }
         Ok(Self {
-            broker,
+            egress_proxy,
             listeners,
             upstreams,
         })
     }
 
-    pub fn broker(&self) -> Option<Broker> {
-        self.broker
+    pub fn egress_proxy(&self) -> Option<EgressProxy> {
+        self.egress_proxy
     }
 
     pub fn listeners(&self) -> &[Listener] {
@@ -180,7 +180,7 @@ impl Definitions {
     /// It allocates in proportion to `bytes`, so the caller bounds the size of
     /// the file it reads.
     pub fn read(mut bytes: &[u8]) -> Result<Self, DefinitionsError> {
-        let mut broker = None;
+        let mut egress_proxy = None;
         let mut listeners = Vec::new();
         let mut upstreams = Vec::new();
         for index in 0.. {
@@ -212,10 +212,10 @@ impl Definitions {
             };
             let mut fields = header.begin(fields).map_err(field)?;
             match header.kind() {
-                DefinitionKind::Broker => {
+                DefinitionKind::EgressProxy => {
                     let name_limit = fields.count().map_err(field)?;
-                    if broker.replace(Broker { name_limit }).is_some() {
-                        return Err(DefinitionsError::SecondBroker { frame: index });
+                    if egress_proxy.replace(EgressProxy { name_limit }).is_some() {
+                        return Err(DefinitionsError::SecondEgressProxy { frame: index });
                     }
                 }
                 DefinitionKind::PathListener => listeners.push(Listener {
@@ -244,18 +244,18 @@ impl Definitions {
             }
             fields.end().map_err(field)?;
         }
-        Self::new(broker, listeners, upstreams)
+        Self::new(egress_proxy, listeners, upstreams)
     }
 
     /// Writes the file after what `out` holds.
     pub fn write(&self, version: Version, out: &mut Vec<u8>) {
-        if let Some(broker) = self.broker {
+        if let Some(egress_proxy) = self.egress_proxy {
             frame::write(
                 out,
                 version,
-                Kind::Definition(DefinitionKind::Broker),
+                Kind::Definition(DefinitionKind::EgressProxy),
                 |fields| {
-                    fields.extend_from_slice(&broker.name_limit.get().to_be_bytes());
+                    fields.extend_from_slice(&egress_proxy.name_limit.get().to_be_bytes());
                 },
             );
         }

@@ -1,6 +1,6 @@
 //! The relay carries every connection to and from pods, and writes what
-//! their containers print. It decides each connection from the files pamird
-//! writes under `/run/pamir/relay` and never asks pamird anything, so
+//! their containers print. It decides each connection from the state files
+//! pamird writes under `/run/pamir/relay` and never asks pamird anything, so
 //! connections outlive pamird's restarts.
 //!
 //! It reads a header from pods no one trusts, so it runs as a user of its

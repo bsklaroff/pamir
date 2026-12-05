@@ -4,8 +4,8 @@
 # version less than a week old. It runs them on the Python `.python-version`
 # names.
 #
-# uv asks for a version here. It is this file's and never changes: Pamir's
-# is `Cargo.toml`'s.
+# uv asks for a version here. This file's version never changes: Pamir's
+# version is in `Cargo.toml`.
 [project]
 name = "pamir"
 version = "0"

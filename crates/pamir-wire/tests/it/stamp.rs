@@ -10,7 +10,7 @@ use pamir_wire::stamp::{self, Stamp};
 use crate::hex;
 
 /// The exact bytes of the stamp for each kind of connection, and each read
-/// back. Brokers are written against these bytes.
+/// back. Egress proxies are written against these bytes.
 #[test]
 fn each_stamp_as_bytes() -> Result<(), Box<dyn Error>> {
     let outbound = Stamp::Outbound {
@@ -29,7 +29,7 @@ fn each_stamp_as_bytes() -> Result<(), Box<dyn Error>> {
     ");
     assert_eq!(Stamp::read(&bytes)?, outbound);
 
-    // Without a name, only the destination tells this from an upstream's.
+    // Without a name, only the destination tells this from an upstream's stamp.
     let unnamed = Stamp::Outbound {
         pod: "cli-out".parse()?,
         address: Ipv4Addr::new(93, 184, 216, 34),

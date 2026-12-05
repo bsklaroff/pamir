@@ -3,7 +3,7 @@
 //!
 //! The crate holds the name of an image record, the containerd namespace of
 //! a Pamir namespace, the reader of a manifest, the labels containerd's
-//! garbage collector follows, the leases Pamir keeps and the check of the
+//! garbage collector follows, the leases Pamir keeps, and the check of the
 //! reserve.
 //! A record that one program writes therefore reads the same way to the
 //! other.

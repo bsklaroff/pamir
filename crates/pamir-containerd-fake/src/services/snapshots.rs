@@ -1,7 +1,7 @@
 //! Snapshots.
 //!
 //! The fake mounts nothing and unpacks nothing. It keeps each snapshot's
-//! key, its parent and whether it is committed. containerd's garbage
+//! key, its parent, and whether it is committed. containerd's garbage
 //! collector and a caller's next call read no more than that.
 
 use std::pin::Pin;

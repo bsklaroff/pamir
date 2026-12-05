@@ -4,7 +4,7 @@
 //! server for each service. The rest is the little that sits over it:
 //!
 //! - [`client`] makes the connection, and hands out the generated clients
-//!   with each call's namespace, lease and deadline already set.
+//!   with each call's namespace, lease, and deadline already set.
 //! - [`failure`] says which of three kinds of failure a failed call was.
 //! - [`content`] reads a blob to a bound and writes one.
 //! - [`follow`] follows containerd's events across its restarts.

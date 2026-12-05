@@ -36,7 +36,7 @@ struct Manifest {
 
 /// The registry's contents: manifests by repository and by tag or digest,
 /// and blobs by repository and digest. A repository holds the blobs pushed
-/// to it alone, as a registry's does.
+/// to it alone, as a real registry's repository does.
 #[derive(Default)]
 struct Held {
     manifests: BTreeMap<(String, String), Arc<Manifest>>,
@@ -83,7 +83,8 @@ impl Registry {
     /// Serves an image under a repository and a tag: its manifest's media
     /// type, and its blobs with the manifest first. Each blob is served by
     /// its SHA-256 digest and by its SHA-512 one. A blob that is itself a
-    /// manifest, as an index's are, is served as one by its digests too.
+    /// manifest, as an index's entries are, is served as one by its digests
+    /// too.
     /// Returns the reference that names the image to a pull.
     pub(crate) fn serve(
         &self,

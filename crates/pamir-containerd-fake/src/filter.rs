@@ -1,5 +1,5 @@
 //! The part of containerd's filter syntax that Pamir writes (containerd's
-//! source, `pkg/filters`): a field's path, `==` and a value, with names and
+//! source, `pkg/filters`): a field's path, `==`, and a value, with names and
 //! values bare or in double quotes. A list of filters matches an object that
 //! matches any. A path with an unquoted `/` or `|` and no second to end it
 //! is refused as containerd refuses it. Every other form is unimplemented.

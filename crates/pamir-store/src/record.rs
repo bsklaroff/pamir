@@ -15,7 +15,7 @@ use sha2::{Digest as _, Sha256, Sha512};
 
 /// A repository's name, as the OCI distribution specification defines it:
 /// parts joined by `/`, each part runs of lowercase letters and digits
-/// joined by one `.`, one `_`, `__` or hyphens.
+/// joined by one `.`, one `_`, `__`, or hyphens.
 ///
 /// A host is a part like any other, so `docker.io/library/busybox` is a
 /// repository. A host with a port is not, since a repository holds no `:`.
@@ -61,7 +61,7 @@ enum Last {
 }
 
 /// Returns `true` if `part` is runs of lowercase letters and digits joined
-/// by one `.`, one `_`, `__` or any number of hyphens.
+/// by one `.`, one `_`, `__`, or any number of hyphens.
 fn is_part(part: &[u8]) -> bool {
     let mut last = Last::Start;
     for byte in part {
@@ -114,7 +114,7 @@ impl Display for Repository {
 }
 
 /// A tag, as the OCI distribution specification defines it: a letter, a
-/// digit or `_`, and then letters, digits, `.`, `_` and `-`.
+/// digit, or `_`, and then letters, digits, `.`, `_`, and `-`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Tag(Box<str>);
 
@@ -135,7 +135,7 @@ impl Display for TagError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
-            "a tag has 1 to {} letters, digits, `.`, `_` and `-`, and does not begin with `.` \
+            "a tag has 1 to {} letters, digits, `.`, `_`, and `-`, and does not begin with `.` \
              or `-`",
             Tag::MAXIMUM_LENGTH
         )

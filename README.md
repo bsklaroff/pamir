@@ -4,7 +4,7 @@ A small, fast, security-minded container orchestrator, written in Rust.
 
 ## Developing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to build, test and check a change. [STYLE.md](STYLE.md)
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to build, test, and check a change. [STYLE.md](STYLE.md)
 says how comments and documentation are written.
 
 ## License

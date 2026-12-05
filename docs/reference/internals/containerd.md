@@ -35,7 +35,7 @@ it asks the client for a handle, and the handle puts them on every call made thr
 | Handle | Made by | Each call carries |
 |---|---|---|
 | `Namespaced` | `Containerd::namespace` | the namespace and the deadline |
-| A leased `Namespaced` | `Namespaced::leased` | the namespace, the lease and the deadline |
+| A leased `Namespaced` | `Namespaced::leased` | the namespace, the lease, and the deadline |
 | `Unbounded` | `Namespaced::without_deadline` | the namespace, any lease, and no deadline |
 
 A call not answered in full within the deadline (two minutes) fails as unknown. Only `Unbounded`
@@ -103,7 +103,7 @@ reports the failure at the cap.
 
 A blob is read in one of two ways:
 
-- `content::read_whole` reads a manifest, an index or a config into memory, up to a size its caller
+- `content::read_whole` reads a manifest, an index, or a config into memory, up to a size its caller
   gives. A longer blob is refused before any of it is held.
 - `Unbounded::content().read()` reads a layer as a stream, a message at a time, with no deadline.
   containerd sends at most 1 MiB in a message, and the bytes are handed on without a copy.
@@ -156,7 +156,7 @@ events for it without limit.
 ## Pulling an image
 
 containerd pulls an image from a registry itself, in one call to its transfer service. It fetches
-the image's manifest, config and layers, stores them in its content store, unpacks the layers into
+the image's manifest, config, and layers, stores them in its content store, unpacks the layers into
 snapshots, and records the image under a name. The call returns once the image is there.
 
 `transfer::pull` builds the request, for linux/amd64 and the snapshotter the caller names. A program
@@ -165,14 +165,14 @@ requires. A pull made through a leased handle puts everything it fetches and unp
 
 The request carries no credentials and reports no progress. It names no resolver either, so
 containerd ignores the node's registry configuration in `/etc/containerd/certs.d` (mirrors,
-certificate authorities and `skip_verify`) and trusts only the system's certificate authorities.
+certificate authorities, and `skip_verify`) and trusts only the system's certificate authorities.
 
 ## Testing
 
 ### Against the fake
 
 `pamir_containerd_fake::Fake` serves a containerd from memory on a unix socket, for tests. It mounts
-nothing, runs nothing and unpacks nothing. It keeps its own clock, except that a lease ends at the
+nothing, runs nothing, and unpacks nothing. It keeps its own clock, except that a lease ends at the
 wall clock's time, as in containerd.
 
 The fake is trusted only where a test that runs against both it and a real containerd shows that it
@@ -208,9 +208,9 @@ forwards every call, and injects faults by the call's method, as Envoy's fault f
 | `subscribers` | counts the subscriptions to events still open |
 
 Each test gets a containerd of its own, run under `rootlesskit` in a systemd user scope of its own.
-`rootlesskit` gives containerd a user namespace, a mount namespace and a delegated cgroup. The tests
-refuse to run as root.
+`rootlesskit` gives containerd a user namespace, a mount namespace, and a delegated cgroup. The
+tests refuse to run as root.
 
-A real containerd also needs `runc`, a static `busybox` and a user session of systemd.
+A real containerd also needs `runc`, a static `busybox`, and a user session of systemd.
 `just test-containerd` fetches containerd 2.4.1 and its shim, checked against the hash containerd
 publishes, puts the shim on `PATH`, and runs the tests.

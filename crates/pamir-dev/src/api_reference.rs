@@ -321,7 +321,7 @@ mod tests {
     use super::render;
 
     /// A schema with one of everything renders each as the page shows it.
-    /// Every heading has an anchor of its own, though a call, a message and
+    /// Every heading has an anchor of its own, though a call, a message, and
     /// a message inside another read alike, and two packages name a message
     /// the same. Each package is one section, though another's file compiles
     /// between two of its own.
@@ -358,7 +358,7 @@ mod tests {
 
         | Field | Type | Description |
         |---|---|---|
-        | `job` | [`example.node.v1.Job`](#example.node.v1.Job) | A node's record of a job, which is named as this package's is. |
+        | `job` | [`example.node.v1.Job`](#example.node.v1.Job) | A node's record of a job, whose type shares its name with a message here. |
         | `logs` | [`Logs`](#example.v1.Logs) | What it printed. |
 
         <a id="example.v1.Logs"></a>

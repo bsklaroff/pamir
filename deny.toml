@@ -29,10 +29,10 @@ multiple-versions = "allow"
 wildcards = "deny"
 allow-wildcard-paths = true
 
-# tokio is held to the features Pamir's programs are built on. Each program
-# runs one loop on one thread, so the list has no second runtime, no
-# blocking file calls and no signal handling from tokio. A dependency that turns
-# on a feature outside the list fails this check.
+# tokio is held to the features Pamir's programs are built on. Each program runs
+# one loop on one thread, so the list has no second runtime, no blocking file
+# calls, and no signal handling from tokio. A dependency that turns on a feature
+# outside the list fails this check.
 #
 # `test-util` stops and moves tokio's clock, for tests of a deadline or a
 # wait. Only a crate's development dependencies turn it on. This check reads
@@ -44,6 +44,15 @@ allow-wildcard-paths = true
 [[bans.features]]
 crate = "tokio"
 allow = ["default", "io-util", "macros", "net", "rt", "sync", "test-util", "time"]
+
+# serde_json's `arbitrary_precision` changes how a number reads and compares.
+# pamir-state-files refuses a file unless it compares equal to what the reader
+# would write, so the feature would change what a reader takes. Cargo turns
+# a feature on for every crate that links serde_json, so this check reads
+# the whole tree.
+[[bans.features]]
+crate = "serde_json"
+deny = ["arbitrary_precision"]
 
 [sources]
 unknown-registry = "deny"

@@ -1,4 +1,4 @@
-# pamird mounts, makes namespaces and speaks netlink, which is what the
+# pamird mounts, makes namespaces, and speaks netlink, which is what the
 # settings that confine the other two units refuse, so it takes few of
 # them. Its tasks have no cap, as Docker's daemon has none. A pod's
 # processes are not among them: its shim runs in containerd's unit.

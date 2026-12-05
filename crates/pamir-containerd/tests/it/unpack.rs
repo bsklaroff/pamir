@@ -50,7 +50,7 @@ async fn push(
 /// The registry writes the blobs under an upload lease, and the manifest with
 /// the labels that name its blobs. It makes the record, and gives the lease
 /// up. The engine unpacks under a lease made for the unpack:
-/// each layer prepared, applied and committed under its chain's key, and the
+/// each layer prepared, applied, and committed under its chain's key, and the
 /// config labelled with the top one. With the lease deleted, the record
 /// keeps everything through those labels. A second unpack of the same image
 /// finds a layer committed already, and its lease then holds that layer too.
@@ -385,9 +385,9 @@ async fn an_image_is_unpacked_under_a_lease_of_its_own() -> Outcome {
 
 /// An index is pulled for `linux/amd64` alone. containerd fetches that
 /// platform's manifest and its blobs, unpacks the layer, and fetches nothing
-/// of the other platforms', an amd64 of another variant among them. It
-/// labels the index for every manifest it names,
-/// numbered by their places, before it leaves any out.
+/// for the other platforms, an amd64 of another variant among them. It labels
+/// the index for every manifest it names, numbered by their places, before it
+/// leaves any out.
 #[tokio::test]
 async fn an_index_is_pulled_for_its_platform() -> Outcome {
     let mut rig = Rig::start().await?;

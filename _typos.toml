@@ -1,11 +1,11 @@
 # typos leaves hidden files alone unless it is told otherwise, and the ones
 # here hold comments as any other file does. git's own directory is left out.
 #
-# typos checks no `Cargo.toml`, `pyproject.toml` or `_typos.toml`, whatever
+# typos checks no `Cargo.toml`, `pyproject.toml`, or `_typos.toml`, whatever
 # is set here: each may hold its config, and so the words it is told to allow.
 #
-# containerd's schema comes from another project, copied as it is, and its spelling
-# is not Pamir's to change.
+# containerd's schema comes from another project, copied as it is, and Pamir
+# does not change its spelling.
 [files]
 ignore-hidden = false
 extend-exclude = [".git/", "crates/pamir-containerd/proto/"]

@@ -72,7 +72,7 @@ fn write_units(root: &Path) -> Result<(), String> {
 }
 
 /// Makes each directory of `path` that `root` lacks. One that is already
-/// there is the host's, and keeps its mode.
+/// there belongs to the host, and keeps its mode.
 fn make_directories(root: &Path, path: &Path) -> io::Result<()> {
     let mut directory = PathBuf::from(root);
     for component in path {

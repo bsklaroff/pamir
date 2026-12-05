@@ -21,7 +21,7 @@ use pamir_wire::name::Namespace;
 pub const NAMESPACE_LABEL: &str = "pamir.dev/namespace";
 
 /// The containerd namespace that holds one Pamir namespace's images,
-/// containers and leases.
+/// containers, and leases.
 ///
 /// Making one cannot fail. containerd takes as an identifier every DNS
 /// label that has no two hyphens in a row, and a [`Namespace`] is one. An

@@ -125,7 +125,7 @@ writes them when it pulls:
 | any other | `containerd.io/gc.ref.content.<n>` |
 
 An unpacked layer's snapshot is named by its chain key. The first layer's key is its diff id, and
-each later key is the SHA-256 of the key before it, a space and the layer's diff id. containerd and
+each later key is the SHA-256 of the key before it, a space, and the layer's diff id. containerd and
 BuildKit use the same keys, so `manifest::chain_keys` finds a layer either one unpacked.
 `manifest::snapshot_label` gives the label, written on the image's config, that keeps the image's
 top snapshot.
@@ -159,7 +159,7 @@ time.
 ## The reserve
 
 Pamir keeps a reserve of free space, 5 GB by default, on each filesystem that containerd's store is
-on, so that a push, a pull or an unpack cannot fill the disk. containerd may keep its content and
+on, so that a push, a pull, or an unpack cannot fill the disk. containerd may keep its content and
 its snapshots on different filesystems, so `reserve::may_begin` checks each filesystem that receives
 an operation's writes:
 

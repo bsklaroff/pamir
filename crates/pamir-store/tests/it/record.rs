@@ -3,7 +3,7 @@ use std::{error::Error, fmt::Write};
 use insta::assert_snapshot;
 use pamir_store::record::{Digest, RecordName, Repository, Tag, digest_filter, push_tag};
 
-/// The record names a push, a builder and a pull write, each read back.
+/// The record names a push, a builder, and a pull write, each read back.
 const NAMES: [&str; 8] = [
     "app:1",
     "project-1/app:v1.2",
@@ -17,7 +17,7 @@ const NAMES: [&str; 8] = [
 
 /// A record's name is a repository and a tag or a repository and a digest.
 /// A name of neither form is in no repository: a host with a port, a
-/// capital, a tag and a digest both.
+/// capital, or a tag and a digest both.
 #[test]
 fn a_record_name_is_a_repository_and_a_tag_or_a_digest() -> Result<(), Box<dyn Error>> {
     let mut outcomes = String::new();

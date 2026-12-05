@@ -1,4 +1,4 @@
-//! The reserve of free space the store keeps, and the check a push, a pull
+//! The reserve of free space the store keeps, and the check a push, a pull,
 //! and an unpack make against it before they begin.
 //!
 //! containerd may keep its content and its snapshots on two filesystems, so

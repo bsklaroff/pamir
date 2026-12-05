@@ -238,8 +238,8 @@ async fn containerd_answers_for_a_blob_it_already_holds() -> Outcome {
         shared.offset
     )?;
 
-    // With no digest named, the same bytes are written again, and are then
-    // this namespace's by its own pusher's hand.
+    // With no digest named, the same bytes are written again, and this
+    // namespace then holds them by its own pusher's hand.
     let mut writer =
         Writer::open(&other.leased(&uploading(&other, "app").await?), "upload-4").await?;
     writeln!(
@@ -303,8 +303,8 @@ async fn an_upload_is_opened_again_after_containerd_was_away() -> Outcome {
 /// A stream that nobody reads holds no other stream up. Three readers each
 /// stop after their first message with more than 1 MiB still to come. Together
 /// they leave more waiting than a connection's usual window allows: hyper
-/// opens a stream's window to 2 MiB and a connection's to 5 MiB. A fourth
-/// reader still reads its blob to the end.
+/// opens a stream's window to 2 MiB and a connection's window to 5 MiB. A
+/// fourth reader still reads its blob to the end.
 #[tokio::test]
 async fn a_reader_that_stops_holds_no_other_up() -> Outcome {
     let rig = Rig::start().await?;

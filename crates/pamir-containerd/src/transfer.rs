@@ -23,13 +23,13 @@ fn any(type_name: &str, message: &impl Message) -> Any {
     }
 }
 
-/// The request that pulls the image at `reference`, records it under `name`
+/// The request that pulls the image at `reference`, records it under `name`,
 /// and unpacks it for a snapshotter. The call returns when the image is
 /// there. It carries no credentials and reports no progress.
 ///
 /// The request names no resolver, so containerd reads none of the node's
 /// registry configuration in `/etc/containerd/certs.d`: no mirror, no
-/// authority and no `skip_verify` (containerd's source,
+/// authority, and no `skip_verify` (containerd's source,
 /// `core/transfer/registry/registry.go`). containerd trusts the system's
 /// authorities alone.
 pub fn pull(reference: &str, name: &str, snapshotter: &str) -> TransferRequest {

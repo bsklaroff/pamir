@@ -1,5 +1,5 @@
 //! The frames netshim and the relay exchange. Each frame is four bytes of
-//! framing (a version, a kind and the length of the fields) followed by that
+//! framing (a version, a kind, and the length of the fields) followed by that
 //! kind's fields.
 //!
 //! A frame is read in two reads, the framing and then the fields, so a reader
@@ -24,9 +24,10 @@ use crate::{
 pub const HEADER_LENGTH: usize = 4;
 
 /// The most bytes a frame has, its framing with its fields.
-pub const MAXIMUM_LENGTH: usize = HEADER_LENGTH + BROKER_LENGTH + 1 + Hostname::MAXIMUM_LENGTH;
+pub const MAXIMUM_LENGTH: usize =
+    HEADER_LENGTH + EGRESS_PROXY_LENGTH + 1 + Hostname::MAXIMUM_LENGTH;
 
-const BROKER_LENGTH: usize = 4 + 2;
+const EGRESS_PROXY_LENGTH: usize = 4 + 2;
 
 const FILE_LENGTH: usize = 4 + 4 + 2;
 
@@ -65,7 +66,7 @@ impl Version {
 /// The kinds of frame that open a connection from netshim to the relay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NetshimOpenKind {
-    Broker,
+    EgressProxy,
     Upstream,
 }
 
@@ -97,7 +98,7 @@ pub enum NetshimControlKind {
 /// The kinds of frame in a pod's definitions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum DefinitionKind {
-    Broker,
+    EgressProxy,
     PathListener,
     PortListener,
     UpstreamFile,
@@ -119,7 +120,7 @@ pub(crate) enum Kind {
 
 impl Kind {
     const ALL: [Self; 19] = [
-        Self::NetshimOpen(NetshimOpenKind::Broker),
+        Self::NetshimOpen(NetshimOpenKind::EgressProxy),
         Self::NetshimOpen(NetshimOpenKind::Upstream),
         Self::RelayOpen(RelayOpenKind::Listener),
         Self::RelayOpen(RelayOpenKind::Control),
@@ -131,7 +132,7 @@ impl Kind {
         Self::NetshimControl(NetshimControlKind::ListenerUnbound),
         Self::NetshimControl(NetshimControlKind::ListenersReported),
         Self::NetshimControl(NetshimControlKind::DnsLookupsRefused),
-        Self::Definition(DefinitionKind::Broker),
+        Self::Definition(DefinitionKind::EgressProxy),
         Self::Definition(DefinitionKind::PathListener),
         Self::Definition(DefinitionKind::PortListener),
         Self::Definition(DefinitionKind::UpstreamFile),
@@ -145,7 +146,7 @@ impl Kind {
     fn number(self, version: Version) -> u8 {
         match version {
             Version::One => match self {
-                Self::NetshimOpen(NetshimOpenKind::Broker) => 0x01,
+                Self::NetshimOpen(NetshimOpenKind::EgressProxy) => 0x01,
                 Self::NetshimOpen(NetshimOpenKind::Upstream) => 0x02,
                 Self::RelayOpen(RelayOpenKind::Listener) => 0x10,
                 Self::RelayOpen(RelayOpenKind::Control) => 0x11,
@@ -157,7 +158,7 @@ impl Kind {
                 Self::NetshimControl(NetshimControlKind::ListenerUnbound) => 0x31,
                 Self::NetshimControl(NetshimControlKind::ListenersReported) => 0x32,
                 Self::NetshimControl(NetshimControlKind::DnsLookupsRefused) => 0x33,
-                Self::Definition(DefinitionKind::Broker) => 0x40,
+                Self::Definition(DefinitionKind::EgressProxy) => 0x40,
                 Self::Definition(DefinitionKind::PathListener) => 0x41,
                 Self::Definition(DefinitionKind::PortListener) => 0x42,
                 Self::Definition(DefinitionKind::UpstreamFile) => 0x43,
@@ -182,8 +183,8 @@ impl Kind {
         let pod = 1 + 1..=1 + PodName::MAXIMUM_LENGTH;
         match version {
             Version::One => match self {
-                Self::NetshimOpen(NetshimOpenKind::Broker) => {
-                    BROKER_LENGTH + 1..=BROKER_LENGTH + 1 + Hostname::MAXIMUM_LENGTH
+                Self::NetshimOpen(NetshimOpenKind::EgressProxy) => {
+                    EGRESS_PROXY_LENGTH + 1..=EGRESS_PROXY_LENGTH + 1 + Hostname::MAXIMUM_LENGTH
                 }
                 Self::NetshimOpen(NetshimOpenKind::Upstream) => {
                     socket.start() + 1..=socket.end() + pod.end()
@@ -203,7 +204,7 @@ impl Kind {
                 | Self::NetshimControl(NetshimControlKind::ListenersReported)
                 | Self::Definition(DefinitionKind::End) => 0..=0,
                 Self::NetshimControl(NetshimControlKind::DnsLookupsRefused)
-                | Self::Definition(DefinitionKind::Broker) => 4..=4,
+                | Self::Definition(DefinitionKind::EgressProxy) => 4..=4,
                 Self::Definition(DefinitionKind::PortListener) => {
                     socket.start() + 2..=socket.end() + 2
                 }
@@ -285,7 +286,7 @@ impl Display for FramingError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Version { number } => {
-                write!(formatter, "unknown frame version {number}")
+                write!(formatter, "unknown wire format version {number}")
             }
             Self::Kind { number } => {
                 write!(formatter, "unknown frame kind {number:#04x}")
@@ -500,12 +501,12 @@ pub(crate) fn write(
 /// connection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NetshimOpen {
-    /// `OpenBroker`: a program in the pod dialed an address, and the
-    /// connection is for the pod's broker.
-    Broker {
+    /// `OpenEgressProxy`: a program in the pod dialed an address, and the
+    /// connection is for the pod's egress proxy.
+    EgressProxy {
         address: Ipv4Addr,
         /// Port 0 is not a destination. A stamp's reader relies on that to tell
-        /// a dialed connection from an upstream's.
+        /// a dialed connection from an upstream's connection.
         port: NonZeroU16,
         /// The name the program looked up, if netshim gave out that address for
         /// a name.
@@ -529,14 +530,14 @@ impl NetshimOpen {
     /// Writes the frame after what `out` holds.
     pub fn write(&self, version: Version, out: &mut Vec<u8>) {
         match self {
-            Self::Broker {
+            Self::EgressProxy {
                 address,
                 port,
                 name,
             } => write(
                 out,
                 version,
-                Kind::NetshimOpen(NetshimOpenKind::Broker),
+                Kind::NetshimOpen(NetshimOpenKind::EgressProxy),
                 |fields| {
                     fields.extend_from_slice(&address.octets());
                     fields.extend_from_slice(&port.get().to_be_bytes());
@@ -564,7 +565,7 @@ impl Header<NetshimOpenKind> {
     pub fn fields(&self, fields: &[u8]) -> Result<NetshimOpen, FieldError> {
         let mut fields = self.begin(fields)?;
         let frame = match self.kind {
-            NetshimOpenKind::Broker => NetshimOpen::Broker {
+            NetshimOpenKind::EgressProxy => NetshimOpen::EgressProxy {
                 address: fields.address()?,
                 port: fields.port()?,
                 name: fields.hostname_if_any()?,

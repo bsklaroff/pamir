@@ -1,5 +1,5 @@
 //! pamird, the only writer of a node's state. It serves the API, holds
-//! Pamir's config, runs pods through containerd, keeps the floor and serves
+//! Pamir's config, runs pods through containerd, keeps the floor, and serves
 //! the image API. It runs as root, and `pamir daemon` runs it.
 //!
 //! It joins its two halves, the `pamir-control` and `pamir-worker` crates,

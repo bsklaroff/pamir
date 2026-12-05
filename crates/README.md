@@ -2,7 +2,7 @@
 
 ## [pamir](./pamir)
 
-Pamir's one program on a host. It runs `pamird`, the relay or the registry, as its first argument
+Pamir's one program on a host. It runs `pamird`, the relay, or the registry, as its first argument
 names, writes their units with `install`, and is otherwise the operator's command, a client of
 `pamird`'s admin socket.
 
@@ -12,12 +12,12 @@ The node service, which joins its control and worker halves.
 
 ## [pamir-control](./pamir-control)
 
-The control half of `pamird`: the API, namespaces and Pamir's config.
+The control half of `pamird`: the API, namespaces, and Pamir's config.
 
 ## [pamir-worker](./pamir-worker)
 
-The worker half of `pamird`: pods through containerd, the floor, and the files the relay and the
-registry read.
+The worker half of `pamird`: pods through containerd, the floor, and the state files the relay and
+the registry read.
 
 ## [pamir-relay](./pamir-relay)
 
@@ -41,9 +41,10 @@ The type every program reads a name as, the frames netshim and the relay exchang
 relay writes ahead of a connection it delivers, and the definitions `pamird` writes for a pod's
 netshim.
 
-## [pamir-files](./pamir-files)
+## [pamir-state-files](./pamir-state-files)
 
-The formats of the files Pamir's services leave for each other under `/run/pamir`.
+The formats of the state files Pamir's services leave for each other under `/run/pamir`, and where
+each run of a pod keeps its sockets, FIFOs, and output.
 
 ## [pamir-store](./pamir-store)
 

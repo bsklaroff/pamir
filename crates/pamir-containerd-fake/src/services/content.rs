@@ -452,7 +452,7 @@ fn release(state: &mut State, called: &Called, session: &Session) {
 
 /// containerd's refusal of a second writer of an upload (containerd's
 /// source, `plugins/content/local/locks.go`, `tryLock`). containerd's key
-/// for an upload is its namespace, `1` and its reference
+/// for an upload is its namespace, `1`, and its reference
 /// (`core/metadata/snapshot.go`, `createKey`). The number counts within the
 /// upload's own record, and each upload's record starts again.
 fn locked(namespace: &str, reference: &str, started_at: Timestamp) -> Status {

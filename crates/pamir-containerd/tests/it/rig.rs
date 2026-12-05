@@ -3,13 +3,13 @@
 //! A test runs against the fake unless `PAMIR_TEST_CONTAINERD` names a
 //! containerd binary. The rig then starts that containerd for the test,
 //! under rootlesskit in a systemd user scope of its own. rootlesskit gives
-//! containerd a user namespace, a mount namespace and a delegated cgroup.
+//! containerd a user namespace, a mount namespace, and a delegated cgroup.
 //! The rig kills the scope when it is dropped. It refuses to run as root,
 //! since as root nothing would keep containerd's mounts and cgroups inside
 //! the scope.
 //!
 //! The client under test reaches either containerd through a [`Proxy`].
-//! The proxy holds, refuses and records calls as a test asks. The fake's clock
+//! The proxy holds, refuses, and records calls as a test asks. The fake's clock
 //! is paused, so a test's waits take no time. A real containerd's answers
 //! take real time, and the clock runs.
 //!
@@ -531,7 +531,7 @@ impl Drop for Scratch {
 
 /// A real containerd that the rig started.
 struct Real {
-    /// The directory of containerd's root, its state, its config and its
+    /// The directory of containerd's root, its state, its config, and its
     /// log.
     data: PathBuf,
     /// The directory of the sockets: containerd's socket, and rootlesskit's

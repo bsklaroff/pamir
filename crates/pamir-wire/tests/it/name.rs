@@ -91,8 +91,9 @@ fn a_namespace_has_no_two_hyphens_in_a_row() -> Result<(), Box<dyn Error>> {
 }
 
 /// A looked-up name is what a DNS query carries, lowercased. A name that a
-/// dialer would read as an IPv4 address is refused, since a broker's list
-/// would read it as a name. So is a name a program would read as an option.
+/// dialer would read as an IPv4 address is refused, since an egress proxy's
+/// list would read it as a name. So is a name a program would read as an
+/// option.
 #[test]
 fn a_looked_up_name_is_labels_joined_by_dots() -> Result<(), Box<dyn Error>> {
     let label = "l".repeat(63);

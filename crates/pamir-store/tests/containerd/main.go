@@ -33,7 +33,7 @@ type Case struct {
 	// MediaType is the media type the document came with. An empty one
 	// marks an image's config.
 	MediaType string `json:"mediaType,omitempty"`
-	// Text, Hex and File each give the document: as text, in hexadecimal
+	// Text, Hex, and File each give the document: as text, in hexadecimal
 	// for bytes that are not UTF-8, or as a file beside the cases file.
 	Text *string `json:"text,omitempty"`
 	Hex  string  `json:"hex,omitempty"`
@@ -144,7 +144,7 @@ func answer(directory string, c Case) (*Answer, error) {
 		// images.RootFS decodes the config as an ocispec.Image. containerd's
 		// transfer unpacker decodes its own unpackConfig instead
 		// (core/unpack/unpacker.go), whose fields are a subset of Image's
-		// with the same tags. Pamir refuses repeated and case-variant keys,
+		// fields, with the same tags. Pamir refuses repeated and case-variant keys,
 		// so no config it takes reads otherwise in either struct.
 		descriptor.MediaType = ocispec.MediaTypeImageConfig
 		diffIDs, err := images.RootFS(ctx, s, descriptor)
@@ -158,7 +158,7 @@ func answer(directory string, c Case) (*Answer, error) {
 		return &Answer{DiffIDs: &read}, nil
 	}
 	if !images.IsManifestType(c.MediaType) && !images.IsIndexType(c.MediaType) {
-		return nil, fmt.Errorf("case %q: %s is neither a manifest's media type nor an index's", c.Name, c.MediaType)
+		return nil, fmt.Errorf("case %q: %s is not a manifest's or an index's media type", c.Name, c.MediaType)
 	}
 	children, err := images.Children(ctx, s, descriptor)
 	if err != nil {

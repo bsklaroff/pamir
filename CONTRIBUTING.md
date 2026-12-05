@@ -12,7 +12,7 @@ cargo install --locked just@1.59.0 cargo-binstall@1.28.0
 just tools
 ```
 
-[uv](https://docs.astral.sh/uv/), `systemd-analyze`, `python3`, `openssl` and
+[uv](https://docs.astral.sh/uv/), `systemd-analyze`, `python3`, `openssl`, and
 [BuildKit](https://github.com/moby/buildkit) are installed separately.
 
 ## Testing
@@ -60,7 +60,7 @@ just test-system
 ```
 
 The system tests are not part of `just ci` or `just test`. They need [Go](https://go.dev/dl/),
-`runc`, a static `busybox`, `rootlesskit` and a user session of systemd, and refuse to run as root.
+`runc`, a static `busybox`, `rootlesskit`, and a user session of systemd, and refuse to run as root.
 
 ## Formatting
 
@@ -71,10 +71,10 @@ just fmt
 ## Checks
 
 ```shell
-# Spelling, formatting, clippy and rustdoc
+# Spelling, formatting, clippy, and rustdoc
 just lint
 
-# Dependencies: advisories, licenses, sources and wildcard versions, and no
+# Dependencies: advisories, licenses, sources, and wildcard versions, and no
 # crate only tests may use in a shipped program
 just deny
 

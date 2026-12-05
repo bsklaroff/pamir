@@ -15,6 +15,8 @@
 ## Documentation
 
 1. Use periods at the end of all sentences, including lists unless they enumerate single items.
+1. Use a serial (Oxford) comma before the conjunction that ends a list of three or more, in
+   documentation, comments, and messages alike, e.g., "a version, a kind, and a length".
 1. Avoid language that patronizes the reader, e.g., "simply do this".
 1. Only refer to "the user" in internal or contributor documentation.
 1. Avoid "we" in favor of "Pamir" or imperative language.

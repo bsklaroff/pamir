@@ -1,6 +1,6 @@
 //! Reading a blob whole to a bound, and writing one.
 //!
-//! A blob is read one of two ways. A manifest, an index or a config is read
+//! A blob is read one of two ways. A manifest, an index, or a config is read
 //! whole, into memory, up to a size its caller gives. A layer is read as a
 //! stream, a message at a time, by the generated `read` call as it is, made
 //! through [`Namespaced::without_deadline`].

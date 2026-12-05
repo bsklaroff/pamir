@@ -6,7 +6,7 @@
 //! A handle sets them on every call made through it, from values that have
 //! passed `pamir-store`'s rules. No call names a namespace or a lease that
 //! breaks those rules. The calls that name no namespace are made through
-//! [`Containerd`] itself: the namespaces, the version, the plugins and the
+//! [`Containerd`] itself: the namespaces, the version, the plugins, and the
 //! subscription to events.
 
 use std::{

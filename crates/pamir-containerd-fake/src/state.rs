@@ -56,7 +56,7 @@ impl Called {
 }
 
 /// Checks text against containerd's rule for an identifier: runs of letters
-/// and digits joined by single `.`, `_` or `-`, at most 76 characters
+/// and digits joined by single `.`, `_`, or `-`, at most 76 characters
 /// (containerd's source, `pkg/identifiers/validate.go`).
 pub(crate) fn identifier(text: &str) -> Result<(), Status> {
     if text.is_empty() {
@@ -284,7 +284,7 @@ impl Namespace {
     }
 
     /// Takes a resource off the lease a call named, as containerd does when
-    /// it commits, removes or gives up the blob, upload or snapshot the
+    /// it commits, removes, or gives up the blob, upload, or snapshot the
     /// resource names (containerd's source, `core/metadata/leases.go`).
     /// Other leases keep it.
     pub(crate) fn unlease(&mut self, called: &Called, resource_type: &str, id: &str) {
@@ -450,7 +450,8 @@ impl Shared {
     }
 
     /// Reads a call's namespace and lease from its headers, and runs the
-    /// collector first, as containerd's may run between any two calls.
+    /// collector first, as containerd's collector may run between any two
+    /// calls.
     pub(crate) fn enter<T>(&self, request: &Request<T>) -> Called {
         let header = |name: &str| {
             request

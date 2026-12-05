@@ -105,7 +105,7 @@ impl Error for StoreError {}
 ///
 /// containerd reports a plugin that did not load as well, with its exports
 /// and the reason. A plugin that did not load is refused: the content
-/// store, the snapshotter or the metadata store.
+/// store, the snapshotter, or the metadata store.
 pub async fn store(containerd: &Containerd, snapshotter: &str) -> Result<Store, StoreError> {
     let plugins = containerd
         .introspection()
@@ -151,7 +151,7 @@ pub async fn store(containerd: &Containerd, snapshotter: &str) -> Result<Store, 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verdict {
     /// The containerd is older than the release Pamir needs, and lacks calls
-    /// Pamir makes. Pamir starts, unpacks and pulls nothing there.
+    /// Pamir makes. Pamir starts, unpacks, and pulls nothing there.
     Refused,
     /// The containerd is of the release Pamir needs.
     Used,

@@ -824,10 +824,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pamir-files"
-version = "0.0.0"
-
-[[package]]
 name = "pamir-netshim"
 version = "0.0.0"
 
@@ -838,6 +834,17 @@ version = "0.0.0"
 [[package]]
 name = "pamir-relay"
 version = "0.0.0"
+
+[[package]]
+name = "pamir-state-files"
+version = "0.0.0"
+dependencies = [
+ "insta",
+ "pamir-wire",
+ "serde",
+ "serde_json",
+ "sha2",
+]
 
 [[package]]
 name = "pamir-store"

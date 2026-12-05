@@ -1,4 +1,4 @@
-//! Integration tests of `pamir-wire`, through the interface netshim, the relay
+//! Integration tests of `pamir-wire`, through the interface netshim, the relay,
 //! and pamird use.
 
 mod definitions;

@@ -1,8 +1,7 @@
 //! `pamir`, Pamir's one program on a host. Its first argument names what it
-//! does: `daemon` runs pamird, `relay` the relay and `registry` the
-//! registry, and `install` sets the host up to run them. The commands an
-//! operator runs, as a client of pamird's admin socket,
-//! `/run/pamir/admin.sock`, are its others.
+//! does: `daemon` runs pamird, `relay` the relay, `registry` the registry, and
+//! `install` sets the host up to run them. The commands an operator runs, as a
+//! client of pamird's admin socket, `/run/pamir/admin.sock`, are its others.
 //!
 //! The three services are one file so that a release is one file, and no
 //! two of them are of different versions on disk. Each is still a process

@@ -7,7 +7,7 @@
 //! API's reference is written from (`pamir-dev`), so the code and the
 //! reference hold the same schema.
 //!
-//! The generated code takes its doc comments from the schema's. The
+//! The generated code takes its doc comments from the schema's comments. The
 //! descriptors embedded for reflection go without them, since a program
 //! that serves them keeps them in memory.
 

@@ -15,17 +15,18 @@ dist := "pamir-" + version + "-" + host
 image := "pamir-netshim-" + version + "-" + musl
 
 # The oldest glibc a host may have. `pamir` is linked against it and not
-# against the build machine's, which a host may be older than. zig is the
-# linker that can, and uv installs it.
+# against the build machine's glibc, since a host may have an older one. zig
+# is the linker that can, and uv installs it.
 glibc := "2.28"
 zigbuild := "uv run --locked --only-group dist cargo zigbuild"
 
 # The version of each tool the recipes run. `just tools` installs the cargo
 # tools and buf, and `just ci` fails where the one a recipe would run is
-# another version, but for BuildKit's, which `just image` checks. systemd is
-# the host's: the exposure scores below were taken on this version. The
-# first two install the rest of the cargo tools, so CONTRIBUTING.md has to
-# name them too, and `just ci` fails where it names others.
+# another version, except BuildKit, whose version `just image` checks.
+# systemd comes from the host: the exposure scores below were taken on this
+# version. The first two install the rest of the cargo tools, so
+# CONTRIBUTING.md has to name them too, and `just ci` fails where it names
+# others.
 bootstrap_tools := "just@1.59.0 cargo-binstall@1.28.0"
 cargo_tools := (
     bootstrap_tools +
@@ -42,7 +43,7 @@ uv_version := "0.13.10"
 # with that release's hash in Go's checksum database. containerd 2.4.1's own
 # `go.sum` names the same two. The schema imports one of Google's files, taken
 # at this commit of `googleapis`. No public record holds a hash for
-# that file, so its hash is written here, as buf's is above.
+# that file, so its hash is written here, as buf's hash is above.
 containerd_api_version := "1.12.0"
 containerd_api_hash := "h1:kuQm82SbDrCuO4n7hf2L8zsBtZLuympyq5X/VotfX2A="
 containerd_api_url := (
@@ -74,8 +75,8 @@ containerd_answers_kept := justfile_directory() + "/target/containerd-answers"
 # The settings `go` runs containerd's code with: the Go above with its own
 # default experiments, as the release's binary has them (go1.27.1 turns on
 # JSONv2, so `encoding/json` reads on its second engine), Go's checksum
-# database whatever the environment says, and every directory of Go's under
-# `target/`.
+# database whatever the environment says, and every directory Go writes kept
+# under `target/`.
 go_env := (
     "GOTOOLCHAIN=" + go_version + " GOEXPERIMENT= GOFLAGS=-modcacherw" +
     " GOSUMDB=sum.golang.org GONOSUMDB= GOPRIVATE= GOINSECURE=" +
@@ -153,7 +154,7 @@ build:
     cargo build --locked -p pamir-netshim --target {{ musl }}
 
 # nextest runs no test that is in a doc comment, so cargo runs the
-# libraries'. Nothing runs one in a program's own crate. The tests of
+# libraries' doc tests. Nothing runs one in a program's own crate. The tests of
 # `pamir-containerd` run against the fake, and `just test-system` runs them
 # against a real containerd.
 #
@@ -177,7 +178,7 @@ lint:
 # no development dependency into a program, so each program's tree is read
 # without them.
 #
-# Check dependencies for advisories, licenses, sources and wildcard versions,
+# Check dependencies for advisories, licenses, sources, and wildcard versions,
 # and the shipped programs for crates only tests may use.
 deny:
     cargo deny --locked check
@@ -190,7 +191,7 @@ deny:
 # that names a version. Before the first there is nothing to compare, but a
 # shallow clone only looks that way, so it is refused.
 #
-# Check the schema, its comments, its callers' compatibility and its reference.
+# Check the schema, its comments, its callers' compatibility, and its reference.
 proto:
     buf format --diff --exit-code
     buf lint
@@ -267,7 +268,7 @@ containerd-schema:
 # hold Pamir's reader to every answer. This recipe runs containerd's code,
 # from `crates/pamir-store/tests/containerd`, over the cases again. The Go
 # installed only fetches the Go named above, held to Go's checksum database.
-# Go keeps that toolchain, the modules it fetches, its build cache and its
+# Go keeps that toolchain, the modules it fetches, its build cache, and its
 # config, telemetry included, under `target/`.
 #
 # Check the recorded answers against containerd's code, or record them anew.
@@ -313,7 +314,7 @@ containerd-release:
             mv "$fetched" "{{ containerd_archive }}"; }
     cd "{{ containerd_kept }}"; \
         echo "{{ containerd_sha256 }}  {{ containerd_archive }}" | sha256sum --check --quiet \
-            || { echo "the archive kept under target/ is not containerd's:" \
+            || { echo "the archive kept under target/ is not containerd's release:" \
                 "remove {{ containerd_kept }} and run this again" >&2; exit 1; }; \
         [[ -d bin ]] \
             || { taken=$(mktemp -d -p . taken-XXXXXX); trap 'rm -rf "$taken"' EXIT; \

@@ -99,7 +99,7 @@ pub struct Platform {
     pub os_features: Vec<String>,
 }
 
-/// A refusal to read a manifest, an index or an image's config.
+/// A refusal to read a manifest, an index, or an image's config.
 #[derive(Debug)]
 pub enum ManifestError {
     /// The document came with this media type. The media type is of
@@ -119,7 +119,7 @@ pub enum ManifestError {
     Form(Form),
     /// The object has this field twice. Go's reader reads the second into
     /// the first: objects merge, list elements merge in place, and any
-    /// other value is replaced. A `null` clears a list, a map or an object
+    /// other value is replaced. A `null` clears a list, a map, or an object
     /// held by pointer, and leaves any other value as it was. A field Go
     /// does not know it skips both times, and the reader refuses that too,
     /// so that it checks repeats with no list of the fields Go skips.
@@ -147,7 +147,7 @@ impl Display for ManifestError {
         match self {
             Self::MediaType(media_type) => write!(
                 formatter,
-                "the media type {media_type:?} is neither a manifest's nor an index's"
+                "the media type {media_type:?} is not a manifest's or an index's media type"
             ),
             Self::Json(error) => write!(formatter, "the JSON does not read: {error}"),
             Self::Unread(what) => write!(formatter, "the document holds {what}"),
@@ -604,9 +604,9 @@ pub fn read(bytes: &[u8], media_type: &str) -> Result<Manifest, ManifestError> {
     Ok(Manifest { form, blobs })
 }
 
-/// Returns `true` if a media type is an image config's, as containerd's
-/// unpacker takes one (containerd's source, `core/images/mediatypes.go`,
-/// `IsConfigType`).
+/// Returns `true` if a media type is an image config's media type, as
+/// containerd's unpacker takes one (containerd's source,
+/// `core/images/mediatypes.go`, `IsConfigType`).
 pub fn is_config_type(media_type: &str) -> bool {
     matches!(
         media_type,
@@ -615,9 +615,9 @@ pub fn is_config_type(media_type: &str) -> bool {
     )
 }
 
-/// Returns `true` if a media type is a layer's (containerd's source,
-/// `core/images/mediatypes.go`, `IsLayerType`). A Docker layer's media type
-/// is compared without its suffixes.
+/// Returns `true` if a media type is a layer's media type (containerd's source,
+/// `core/images/mediatypes.go`, `IsLayerType`). A Docker layer's media type is
+/// compared without its suffixes.
 pub fn is_layer_type(media_type: &str) -> bool {
     let base = media_type
         .split_once('+')
@@ -806,7 +806,7 @@ fn image_settings(text: &str) -> Result<(), ManifestError> {
 /// (`github.com/opencontainers/image-spec/identity`, `ChainIDs`).
 ///
 /// The first layer's key is its diff id. Each later key is the SHA-256 of
-/// the key before it, a space and the layer's diff id. containerd and
+/// the key before it, a space, and the layer's diff id. containerd and
 /// BuildKit name an unpacked layer's snapshot the same way, so Pamir finds a
 /// layer either of them unpacked.
 pub fn chain_keys(diff_ids: &[Digest]) -> Vec<Digest> {
