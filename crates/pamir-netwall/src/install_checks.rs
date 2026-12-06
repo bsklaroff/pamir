@@ -1,0 +1,648 @@
+//! The decisions `pamir install` makes for the netwall, as a plain function
+//! of the facts it read and the options it was given. Install refuses where
+//! the services would not start or the netwall would not hold, and otherwise
+//! reports its findings and goes on. A refusal comes before it writes
+//! anything.
+
+use std::fmt::Display;
+
+use crate::{
+    DeviceName, HostState, NON_PUBLIC, Prefix, Range, Settings, Uplinks, merge, nodeaddrs,
+    unusable_uplinks, uplinks, values::PAMIR0,
+};
+
+/// Whose `pamir0` the host has.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pamir0 {
+    /// There is none.
+    #[default]
+    Absent,
+    /// pamird's `pamir0`: a veth whose peer is `up` in the netwall.
+    Ours,
+    /// Another program's `pamir0`.
+    Foreign,
+    /// None, while the netwall holds an `up` that is not its peer.
+    LoneUp,
+}
+
+/// A device as install reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Device {
+    /// Its index, in its own namespace.
+    pub index: u32,
+    /// Whether it is a veth.
+    pub veth: bool,
+    /// The index of its peer, in the peer's namespace.
+    pub peer: Option<u32>,
+}
+
+/// Whose `pamir0` it is: pamird's when `pamir0` on the host and `up` in the
+/// netwall are veths, each naming the other's index as its peer. One end
+/// without the other is no end of pamird's veth, since removing either end of a
+/// veth removes both.
+pub fn pamir0(host: Option<Device>, netwall: Option<Device>) -> Pamir0 {
+    match (host, netwall) {
+        (None, None) => Pamir0::Absent,
+        (Some(host), Some(netwall))
+            if host.veth
+                && netwall.veth
+                && host.peer == Some(netwall.index)
+                && netwall.peer == Some(host.index) =>
+        {
+            Pamir0::Ours
+        }
+        (Some(_), _) => Pamir0::Foreign,
+        (None, Some(_)) => Pamir0::LoneUp,
+    }
+}
+
+/// A chain of another program's that hooks forwarding with a policy of drop,
+/// as `nft list chains` names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DropChain {
+    /// The table's family.
+    pub family: String,
+    /// The table's name.
+    pub table: String,
+    /// The chain's name.
+    pub chain: String,
+    /// The firewall the table's chains look like, where they look like one.
+    pub firewall: Option<Firewall>,
+}
+
+/// A firewall that install knows by the chains it always makes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Firewall {
+    /// Docker, which makes `DOCKER-USER` for an operator's own rules.
+    Docker,
+    /// ufw, which makes `ufw-before-forward` and its siblings.
+    Ufw,
+}
+
+/// The chains in `nft list chains`'s output that hook forwarding with a policy
+/// of drop, in tables that are not Pamir's tables. A table of the `ip6` family
+/// is left out, since pods have no IPv6. A table of the `bridge` family is left
+/// out too, since it sees only bridged frames and never `pamir0`'s routed
+/// packets. Such a chain may drop a pod's packets on the host, and install
+/// cannot tell whether its rules let them through, so it reports each, and goes
+/// on. A table that holds `DOCKER-USER` looks like one Docker made, and one
+/// that holds `ufw-before-forward` looks like one ufw made. The names are a
+/// sign and not proof, since a program's chains outlive it.
+pub fn drop_chains(listing: &str) -> Vec<DropChain> {
+    let mut found = Vec::new();
+    let mut chains: Vec<(String, String, String)> = Vec::new();
+    let mut table: Option<(String, String)> = None;
+    let mut chain: Option<String> = None;
+    for line in listing.lines() {
+        let words: Vec<&str> = line.split_whitespace().collect();
+        match words.as_slice() {
+            ["table", family, name, "{"] => {
+                table = Some(((*family).to_owned(), (*name).to_owned()));
+            }
+            ["chain", name, "{"] => {
+                chain = Some((*name).to_owned());
+                if let Some((family, table)) = &table {
+                    chains.push((family.clone(), table.clone(), (*name).to_owned()));
+                }
+            }
+            _ => {
+                let forward_drop = line.contains("hook forward") && line.contains("policy drop");
+                if let (true, Some((family, name)), Some(chain)) = (forward_drop, &table, &chain)
+                    && !name.starts_with("pamir-")
+                    && family != "ip6"
+                    && family != "bridge"
+                {
+                    found.push(DropChain {
+                        family: family.clone(),
+                        table: name.clone(),
+                        chain: chain.clone(),
+                        firewall: None,
+                    });
+                }
+            }
+        }
+    }
+    for drop in &mut found {
+        let holds = |name: &str| {
+            chains.iter().any(|(family, table, chain)| {
+                *family == drop.family && *table == drop.table && chain == name
+            })
+        };
+        drop.firewall = if holds("DOCKER-USER") {
+            Some(Firewall::Docker)
+        } else if holds("ufw-before-forward") {
+            Some(Firewall::Ufw)
+        } else {
+            None
+        };
+    }
+    found
+}
+
+/// The program at `/usr/local/bin/pamir`, the path the units name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Program {
+    /// The program that runs install is there.
+    #[default]
+    This,
+    /// No program is there.
+    Missing,
+    /// Another program is there.
+    Other,
+}
+
+/// The facts install read of the host. Under a root other than `/` it reads
+/// nothing, and the facts are empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Facts {
+    /// The host's addresses, routes, and devices.
+    pub host: HostState,
+    /// Whose `pamir0` it is. It is absent where the host was not read.
+    pub pamir0: Pamir0,
+    /// The pods' veths in the netwall.
+    pub pod_veths: usize,
+    /// The forward chains of other programs with a policy of drop.
+    pub drop_chains: Vec<DropChain>,
+    /// The reason the chains could not be listed, where they could not.
+    pub chains_unread: Option<String>,
+    /// Whether `nft` is in a directory of systemd's path for services, where
+    /// pamird's unit finds it.
+    pub nft: bool,
+    /// The program at `/usr/local/bin/pamir`.
+    pub program: Program,
+    /// Whether the host was read at all.
+    pub read: bool,
+}
+
+/// The settings that install's options name.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Requested {
+    /// The node's range.
+    pub range: Option<Range>,
+    /// The node's uplinks.
+    pub uplinks: Option<Uplinks>,
+    /// Whether the relay may bind a port below 1,024.
+    pub low_ports: Option<bool>,
+}
+
+/// Install's decision.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Decision {
+    /// pamird's settings to write.
+    pub settings: Settings,
+    /// Whether the relay may bind a port below 1,024. The relay's drop-in
+    /// for low ports is there exactly where it may, so the drop-in is the
+    /// setting's record.
+    pub low_ports: bool,
+    /// The reasons install writes nothing. Empty where it goes on.
+    pub refusals: Vec<String>,
+    /// The findings install tells the operator.
+    pub reports: Vec<String>,
+}
+
+/// One of Pamir's three services.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Service {
+    /// pamird.
+    Pamird,
+    /// The relay.
+    Relay,
+    /// The registry.
+    Registry,
+}
+
+impl Service {
+    /// The three services, in the order install names them.
+    pub const ALL: [Service; 3] = [Service::Pamird, Service::Relay, Service::Registry];
+
+    /// The service's unit.
+    pub fn unit(self) -> &'static str {
+        match self {
+            Service::Pamird => "pamird.service",
+            Service::Relay => "pamir-relay.service",
+            Service::Registry => "pamir-registry.service",
+        }
+    }
+}
+
+/// A unit, as `systemctl show` reports it before install acts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct UnitState {
+    /// Whether its service runs.
+    pub running: bool,
+    /// The microsecond, since the epoch, at which its service's main process
+    /// started, where systemd gave one.
+    pub started: Option<i64>,
+    /// Whether systemd holds an older copy of the unit or a drop-in than the
+    /// files hold, or has not loaded the unit at all.
+    pub stale: bool,
+}
+
+/// The units as `systemctl show` reports them before install acts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Shown {
+    /// The three services, in the order of [`Service::ALL`].
+    pub services: [UnitState; 3],
+    /// containerd, whose drop-in install writes.
+    pub containerd: UnitState,
+}
+
+impl Shown {
+    /// The units as install takes them where it could not ask systemd: each
+    /// stale, and each service running since a time before any change, so
+    /// that the commands reload and restart everything. A restart of a
+    /// service that does not run does nothing, and the commands start it
+    /// after.
+    pub const UNASKED: Shown = Shown {
+        services: [UNASKED_UNIT; 3],
+        containerd: UNASKED_UNIT,
+    };
+}
+
+/// A unit as install takes it where it could not ask systemd.
+const UNASKED_UNIT: UnitState = UnitState {
+    running: true,
+    started: None,
+    stale: true,
+};
+
+/// Reads what `systemctl show` printed of the properties `MainPID`,
+/// `NeedDaemonReload`, `LoadState`, and `ExecMainStartTimestamp`, in UTC to the
+/// microsecond, for the three services in the order of [`Service::ALL`] and
+/// then containerd. systemctl shows each unit's properties with a blank line
+/// between units. A process number of 0 is no process.
+pub fn units_shown(shown: &str) -> Shown {
+    let mut blocks = shown.split("\n\n");
+    let mut next = || {
+        let block = blocks.next().unwrap_or_default();
+        let property = |name: &str| {
+            block
+                .lines()
+                .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
+                .unwrap_or_default()
+                .trim()
+        };
+        let process: u32 = property("MainPID").parse().unwrap_or(0);
+        UnitState {
+            running: process != 0,
+            started: utc_microseconds(property("ExecMainStartTimestamp")),
+            stale: property("NeedDaemonReload") == "yes" || property("LoadState") == "not-found",
+        }
+    };
+    let services = [next(), next(), next()];
+    Shown {
+        services,
+        containerd: next(),
+    }
+}
+
+/// The microseconds since the epoch of a time as systemctl shows it in UTC
+/// to the microsecond, such as `Mon 2026-12-07 15:55:00.250000 UTC`, or none
+/// where it shows none.
+fn utc_microseconds(shown: &str) -> Option<i64> {
+    let mut words = shown.split_whitespace();
+    let (_, date, time) = (words.next()?, words.next()?, words.next()?);
+    let mut date = date.split('-').map(str::parse::<i64>);
+    let (year, month, day) = (date.next()?.ok()?, date.next()?.ok()?, date.next()?.ok()?);
+    let (time, microsecond) = time.split_once('.')?;
+    let microsecond: i64 = microsecond.parse().ok()?;
+    let mut time = time.split(':').map(str::parse::<i64>);
+    let (hour, minute, second) = (time.next()?.ok()?, time.next()?.ok()?, time.next()?.ok()?);
+    // The days since 1970-01-01 of a day of the proleptic Gregorian
+    // calendar, from a year that begins in March, so that a leap day ends it.
+    let year = if month <= 2 { year - 1 } else { year };
+    let era = year.div_euclid(400);
+    let of_era = year - era * 400;
+    let of_year = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let of_cycle = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
+    let days = era * 146_097 + of_cycle - 719_468;
+    let seconds = days * 86_400 + hour * 3_600 + minute * 60 + second;
+    Some(seconds * 1_000_000 + microsecond)
+}
+
+/// The steps install has systemd take under `/`, before it enables and starts
+/// the three units at every run.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ServicePlan {
+    /// Whether systemd reads the units again.
+    pub reload: bool,
+    /// The running services to restart.
+    pub restart: Vec<Service>,
+}
+
+/// Plans what systemd does under `/`, from what systemd reported of each
+/// unit and the microsecond at which a file each service reads last changed.
+/// A running service is restarted where systemd holds a stale copy of its
+/// unit, since a service started since the change still runs the copy, where
+/// a file it reads changed at or after the microsecond it started, or where
+/// systemd gave no start. The plan rests on
+/// systemd's state and the files alone, so a run after a failed one plans
+/// what that run left undone.
+pub fn plan_services(shown: &Shown, changed: [Option<i64>; 3]) -> ServicePlan {
+    let reload = shown.containerd.stale || shown.services.iter().any(|unit| unit.stale);
+    let restart = Service::ALL
+        .into_iter()
+        .zip(shown.services.iter().zip(changed))
+        .filter(|(_, (unit, changed))| {
+            unit.running
+                && (unit.stale
+                    || unit
+                        .started
+                        .is_none_or(|started| changed.is_some_and(|changed| changed >= started)))
+        })
+        .map(|(service, _)| service)
+        .collect();
+    ServicePlan { reload, restart }
+}
+
+/// The commands that carry `plan` out, make the relay's user, and enable and
+/// start the services, for an operator who runs them, in one line.
+pub fn plan_commands(plan: &ServicePlan) -> String {
+    let units = Service::ALL.map(Service::unit).join(" ");
+    let mut commands = vec!["`systemd-sysusers /etc/sysusers.d/pamir.conf`".to_owned()];
+    if plan.reload {
+        commands.push("`systemctl daemon-reload`".to_owned());
+    }
+    if !plan.restart.is_empty() {
+        let restart: Vec<&str> = plan.restart.iter().map(|service| service.unit()).collect();
+        commands.push(format!("`systemctl try-restart {}`", restart.join(" ")));
+    }
+    commands.push(format!("`systemctl enable --now {units}`"));
+    format!(
+        "To start the services with the changes, run {}.",
+        commands.join(", then ")
+    )
+}
+
+/// The routes and addresses that take a range: any route that overlaps it
+/// and does not leave by `pamir0`, and any address inside it. A route that
+/// holds the range takes it too: the pods' return route, being longer,
+/// would cut the host off from the part of the route's network inside the
+/// range, a tailnet's `10.0.0.0/8` say. A default route and the halves of the
+/// internet name no network, and take nothing. A route with no device, over
+/// a nexthop object, is not a route of `pamir0`, and takes a range.
+pub fn taking(range: Range, host: &HostState) -> Vec<Prefix> {
+    let pamir0: Vec<u32> = host
+        .devices
+        .iter()
+        .filter_map(|(index, name)| (name == PAMIR0).then_some(*index))
+        .collect();
+    let mut found: Vec<Prefix> = host
+        .routes
+        .iter()
+        .filter(|route| {
+            let destination = route.destination;
+            let overlaps =
+                range.prefix().contains(destination) || destination.contains(range.prefix());
+            let pamir0s = !route.devices.is_empty()
+                && route.devices.iter().all(|device| pamir0.contains(device));
+            overlaps && destination.length() > 1 && !pamir0s
+        })
+        .map(|route| route.destination)
+        .collect();
+    found.extend(
+        host.addresses
+            .iter()
+            .filter(|address| {
+                range.prefix().contains_address(address.local) && !pamir0.contains(&address.device)
+            })
+            .map(|address| Prefix::address(address.local)),
+    );
+    found.sort();
+    found.dedup();
+    found
+}
+
+/// Decides install's settings, refusals, and reports from what it read,
+/// what pamird's settings file holds, whether the relay's drop-in for low
+/// ports was found, and what it was asked. If the settings file is missing,
+/// pamird uses the default of each setting, so the range in force is the
+/// default range.
+pub fn decide(
+    facts: &Facts,
+    file: Option<&Settings>,
+    low_ports_found: bool,
+    requested: &Requested,
+) -> Decision {
+    let mut refusals = Vec::new();
+    let mut reports = Vec::new();
+    let kept = file.map(|settings| settings.range);
+    let in_force = kept.unwrap_or(Range::DEFAULT);
+    // A range the settings file keeps may have been taken since, and only
+    // an operator who names another can move the node off it. A range
+    // given now, or the default, is refused where a route takes it.
+    let range = match (requested.range, kept) {
+        (None, Some(kept)) => {
+            let taken = taking(kept, &facts.host);
+            if !taken.is_empty() {
+                reports.push(format!(
+                    "the range {kept} is taken by {}: name another with --range",
+                    list(&taken)
+                ));
+            }
+            kept
+        }
+        (Some(_), _) | (None, None) => {
+            let range = requested.range.unwrap_or(Range::DEFAULT);
+            let taken = taking(range, &facts.host);
+            if !taken.is_empty() {
+                refusals.push(format!(
+                    "the range {range} is taken by {}: name another with --range",
+                    list(&taken)
+                ));
+            }
+            range
+        }
+    };
+    if in_force != range && facts.pod_veths > 0 {
+        refusals.push(format!(
+            "the range cannot change while pods have a veth in the netwall ({}): stop them \
+             first",
+            facts.pod_veths
+        ));
+    }
+    let settings = Settings {
+        range,
+        uplinks: requested
+            .uplinks
+            .clone()
+            .or_else(|| file.map(|settings| settings.uplinks.clone()))
+            .unwrap_or(Uplinks::DefaultRoutes),
+    };
+    if facts.read {
+        check_host(facts, &settings, &mut refusals, &mut reports);
+    }
+    Decision {
+        settings,
+        low_ports: requested.low_ports.unwrap_or(low_ports_found),
+        refusals,
+        reports,
+    }
+}
+
+/// The checks of a host that install read.
+fn check_host(
+    facts: &Facts,
+    settings: &Settings,
+    refusals: &mut Vec<String>,
+    reports: &mut Vec<String>,
+) {
+    match facts.pamir0 {
+        Pamir0::Foreign => refusals.push(
+            "the host has a device named pamir0 that pamird did not make, and pamird touches \
+             none it did not make"
+                .to_owned(),
+        ),
+        Pamir0::LoneUp => refusals.push(
+            "the netwall's namespace has a device named up that pamird did not make, with no \
+             pamir0 on the host, and pamird touches none it did not make"
+                .to_owned(),
+        ),
+        Pamir0::Absent | Pamir0::Ours => {}
+    }
+    if !facts.nft {
+        refusals.push(
+            "nft is in none of /usr/local/sbin, /usr/local/bin, /usr/sbin, /usr/bin, /sbin, and \
+             /bin, where pamird's unit finds programs, and pamird applies its tables with it"
+                .to_owned(),
+        );
+    }
+    match facts.program {
+        Program::Missing => refusals.push(
+            "/usr/local/bin/pamir is missing, and the units run the program from there: copy \
+             this program there, and run install from it"
+                .to_owned(),
+        ),
+        Program::Other => refusals.push(
+            "this program is not /usr/local/bin/pamir, which the units run: run install from \
+             /usr/local/bin/pamir"
+                .to_owned(),
+        ),
+        Program::This => {}
+    }
+    // A default route counts here whatever its device's name, since a name
+    // Pamir does not take is reported apart.
+    let by_default_routes = uplinks(&Uplinks::DefaultRoutes, &facts.host);
+    let unusable = unusable_uplinks(&facts.host);
+    if by_default_routes.is_empty() && unusable.is_empty() {
+        reports.push(
+            "the host has no IPv4 default route: internet pods will have no internet".to_owned(),
+        );
+    }
+    if !unusable.is_empty() {
+        reports.push(format!(
+            "a default route leaves by {}, a device whose name Pamir does not take, so pods do \
+             not leave by it: rename the device",
+            list(&unusable)
+        ));
+    }
+    let found = uplinks(&settings.uplinks, &facts.host);
+    let (present, missing): (Vec<DeviceName>, Vec<DeviceName>) =
+        found.iter().cloned().partition(|name| {
+            facts
+                .host
+                .devices
+                .values()
+                .any(|device| device == name.as_str())
+        });
+    if !present.is_empty() {
+        reports.push(format!("pods leave the host by {}", list(&present)));
+    }
+    for name in &missing {
+        reports.push(format!("the uplink {name} is not on the host now"));
+    }
+    // A device whose name Pamir does not take cannot be named among the
+    // uplinks.
+    let wide = wide_devices(&facts.host, &found)
+        .into_iter()
+        .filter(|(device, _)| device.parse::<DeviceName>().is_ok());
+    for (device, share) in wide {
+        reports.push(format!(
+            "the routes by {device} cover {share}% of the IPv4 addresses, but {device} is not an \
+             uplink, so pods reach none of them: name {device} among the uplinks to send pods \
+             through it"
+        ));
+    }
+    let blocked: Vec<Prefix> = nodeaddrs(&facts.host)
+        .into_iter()
+        .filter(|prefix| !NON_PUBLIC.iter().any(|block| block.contains(*prefix)))
+        .collect();
+    if !blocked.is_empty() {
+        reports.push(format!(
+            "pods will reach none of the host's own public addresses and subnets, {}, but \
+             through an opening",
+            list(&blocked)
+        ));
+    }
+    if let Some(reason) = &facts.chains_unread {
+        reports.push(format!(
+            "the other programs' forward chains could not be listed, so a firewall that drops \
+             pamir0's traffic goes unseen: {reason}"
+        ));
+    }
+    for chain in &facts.drop_chains {
+        let hint = match chain.firewall {
+            Some(Firewall::Docker) => {
+                ". The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j \
+                 ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate \
+                 RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they \
+                 are saved"
+            }
+            Some(Firewall::Ufw) => {
+                ". The table looks like one ufw made: `ufw route allow in on pamir0` lets it through"
+            }
+            None => "",
+        };
+        reports.push(format!(
+            "the chain {} of table {} {} drops forwarded packets by default: it must let \
+             pamir0's traffic through{hint}",
+            chain.chain, chain.family, chain.table
+        ));
+    }
+}
+
+/// The devices other than the uplinks and `pamir0` whose routes, in any
+/// table, together cover at least half the IPv4 addresses, each with the
+/// share they cover in percent. Such a device is a tunnel that carries the
+/// host's traffic without a default route, as a VPN that leaves out the
+/// private ranges splits the internet into many prefixes. `routed` holds
+/// its routes, so pods reach none of those addresses.
+fn wide_devices(host: &HostState, uplinks: &[DeviceName]) -> Vec<(String, u64)> {
+    let mut found = Vec::new();
+    for (index, name) in &host.devices {
+        if name == PAMIR0 || uplinks.iter().any(|uplink| uplink.as_str() == name) {
+            continue;
+        }
+        // A route counts toward each of its devices where none of them is an
+        // uplink, since pods then reach none of its addresses.
+        let is_uplink = |device: &u32| {
+            host.devices
+                .get(device)
+                .is_some_and(|name| uplinks.iter().any(|uplink| uplink.as_str() == name))
+        };
+        let covered = merge(
+            host.routes
+                .iter()
+                .filter(|route| route.devices.contains(index))
+                .filter(|route| !route.devices.iter().any(is_uplink))
+                .map(|route| route.destination),
+        );
+        let addresses: u64 = covered
+            .iter()
+            .map(|prefix| 1_u64 << (32 - u32::from(prefix.length())))
+            .sum();
+        if addresses >= 1 << 31 {
+            found.push((name.clone(), (addresses * 100) >> 32));
+        }
+    }
+    found
+}
+
+/// Prefixes or device names as a list of text.
+fn list(items: &[impl Display]) -> String {
+    items
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
+}

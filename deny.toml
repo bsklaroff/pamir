@@ -41,9 +41,18 @@ allow-wildcard-paths = true
 #
 # `default` is on the list because dependencies ask for it, and tokio's
 # default set is empty.
+#
+# `process` is there for pamird to run `nft`. tokio waits for a child on a
+# pidfd, and installs a handler for SIGCHLD only for a child dropped before it
+# is waited for, or where the kernel gives no pidfd. pamird drives every run
+# of a child to its end, and so waits for every child it starts, so the
+# handler never comes. pamird, the relay, and the registry are one program, so
+# the feature is in all three. Review keeps `tokio::process` out of the relay's
+# and the registry's code, since a child they dropped would install the
+# handler.
 [[bans.features]]
 crate = "tokio"
-allow = ["default", "io-util", "macros", "net", "rt", "sync", "test-util", "time"]
+allow = ["default", "io-util", "macros", "net", "process", "rt", "sync", "test-util", "time"]
 
 # serde_json's `arbitrary_precision` changes how a number reads and compares.
 # pamir-state-files refuses a file unless it compares equal to what the reader

@@ -1,5 +1,5 @@
 //! pamird, the only writer of a node's state. It serves the API, holds
-//! Pamir's config, runs pods through containerd, keeps the floor, and serves
+//! Pamir's config, runs pods through containerd, keeps the netwall, and serves
 //! the image API. It runs as root, and `pamir daemon` runs it.
 //!
 //! It joins its two halves, the `pamir-control` and `pamir-worker` crates,
@@ -11,14 +11,6 @@ use std::process::ExitCode;
 /// Runs pamird until it ends.
 #[expect(clippy::print_stderr, reason = "a stub, which has no log to write to")]
 pub fn run() -> ExitCode {
-    eprintln!(concat!(env!("CARGO_PKG_NAME"), " is not built yet"));
-    ExitCode::FAILURE
-}
-
-/// Makes the floor's network namespace, once at boot, which
-/// `pamir daemon floor-init` runs.
-#[expect(clippy::print_stderr, reason = "a stub, which has no log to write to")]
-pub fn floor_init() -> ExitCode {
     eprintln!(concat!(env!("CARGO_PKG_NAME"), " is not built yet"));
     ExitCode::FAILURE
 }

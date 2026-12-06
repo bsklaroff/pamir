@@ -107,7 +107,7 @@ cooldown := `sed -n 's/^global-min-publish-age = "\(.*\)"$/\1/p' .cargo/config.t
 # The exposure `systemd-analyze security` gives each unit, times ten. A
 # change that worsens one fails `just units`, as does a service with no
 # number here; one that betters it lowers the number here.
-exposure := "pamir-floor=94 pamird=94 pamir-relay=31 pamir-registry=26"
+exposure := "pamird=94 pamir-relay=31 pamir-registry=26"
 
 _default:
     @just --list
@@ -300,6 +300,15 @@ test-containerd: containerd-release
         PAMIR_TEST_CONTAINERD="{{ containerd_kept }}/bin/containerd" \
         cargo nextest run --locked -p pamir-containerd
 
+# Each of the netwall's and the worker's system tests runs as root of a user
+# namespace that rootlesskit makes, and makes network namespaces of its own
+# inside it, so it touches nothing on the machine.
+#
+# Run the netwall's system tests, against the kernel, `nft`, and `ip`.
+test-netwall:
+    rootlesskit cargo nextest run --locked -p pamir-netwall -p pamir-worker --test system \
+        --run-ignored only
+
 # Fetches the containerd release the tests run against, checks it against
 # its hash, and takes containerd and its shim out of it. A run beside
 # another in the same checkout meets whole files: the archive and the
@@ -416,17 +425,17 @@ ci: tools-check lint build test deny proto containerd-schema units docs
 
 # The system tests: the tests against the real software Pamir meets. They
 # need more than `just tools` installs. They hold the manifest reader to
-# containerd's own code, and run the client's tests against a real
-# containerd. They need Go, the network on a first run, and what
-# `docs/reference/internals/containerd.md` lists for a real containerd.
-# Go's reader also follows the defaults a program's `go.mod` sets for
-# `GODEBUG`, and the experiments it was built with, as they pick Go's JSON
-# decoder. Before the tests, the recipe checks that containerd's code here
-# reads as the release does on both, and with the same `image-spec` and
-# `go-digest`.
+# containerd's own code, run the client's tests against a real containerd,
+# and run the netwall's tests against the kernel, `nft`, and `ip`. They need
+# Go, the network on a first run, and what
+# `docs/reference/internals/containerd.md` lists for a real containerd. Go's
+# reader also follows the defaults a program's `go.mod` sets for `GODEBUG`,
+# and the experiments it was built with, as they pick Go's JSON decoder.
+# Before the tests, the recipe checks that containerd's code here reads as
+# the release does on both, and with the same `image-spec` and `go-digest`.
 #
-# Run the system tests, against containerd's own code and a real containerd.
-test-system: containerd-release && containerd-answers test-containerd
+# Run the system tests, against containerd, the kernel, `nft`, and `ip`.
+test-system: containerd-release && containerd-answers test-containerd test-netwall
     [[ "$(GOTOOLCHAIN=local go version "{{ containerd_kept }}/bin/containerd")" \
         == *": {{ go_version }}" ]] \
         || { echo "containerd {{ containerd_version }} is not built with {{ go_version }}:" \

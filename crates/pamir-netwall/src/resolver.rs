@@ -1,0 +1,163 @@
+//! The resolver's two sockets: bound by pamird on port 53 of the resolver's
+//! address inside the netwall's namespace, and handed to the relay over a
+//! unix socket, since joining a namespace would take a power that opens
+//! anything on the host. The relay asks when it comes to have an `internet`
+//! pod. pamird keeps no copy, so while the relay is away nothing holds them.
+//!
+//! The exchange is one message: the version of the relay's format, four
+//! bytes in the host's order, and two descriptors, the datagram socket and
+//! then the listening one.
+
+use std::{
+    error::Error,
+    fmt::{self, Display, Formatter},
+    io::{self, IoSlice, IoSliceMut},
+    mem::MaybeUninit,
+    net::{Ipv4Addr, TcpListener, UdpSocket},
+    os::fd::{AsFd, BorrowedFd, OwnedFd},
+};
+
+use rustix::{
+    cmsg_space,
+    net::{
+        RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, ReturnFlags, SendAncillaryBuffer,
+        SendAncillaryMessage, SendFlags, recvmsg, sendmsg,
+    },
+};
+
+use crate::in_namespace;
+
+/// DNS's port.
+const DNS: u16 = 53;
+
+/// The resolver's two sockets.
+#[derive(Debug)]
+pub struct ResolverSockets {
+    /// The datagram socket, for queries over UDP.
+    pub datagram: OwnedFd,
+    /// The listening socket, for queries over TCP.
+    pub listening: OwnedFd,
+}
+
+/// Binds the resolver's two sockets on port 53 of `resolver`, inside the
+/// network namespace of the descriptor `netwall`.
+pub fn bind_resolver(netwall: BorrowedFd<'_>, resolver: Ipv4Addr) -> io::Result<ResolverSockets> {
+    in_namespace(netwall, || bind_here(resolver))?
+}
+
+/// Binds the two sockets on port 53 of `address`, in the calling thread's
+/// network namespace. The standard library sets `SO_REUSEADDR` on the
+/// listening socket. A connection the resolver's side closed waits out
+/// `TIME_WAIT` on the port, and without that option a binding after the
+/// relay drops the pair would be refused for a minute.
+fn bind_here(address: Ipv4Addr) -> io::Result<ResolverSockets> {
+    let datagram = UdpSocket::bind((address, DNS))?;
+    let listening = TcpListener::bind((address, DNS))?;
+    Ok(ResolverSockets {
+        datagram: datagram.into(),
+        listening: listening.into(),
+    })
+}
+
+/// Sends `sockets` and `version` on `connection`, as one message.
+pub fn send_sockets(
+    connection: BorrowedFd<'_>,
+    version: u32,
+    sockets: &ResolverSockets,
+) -> io::Result<()> {
+    let descriptors = [sockets.datagram.as_fd(), sockets.listening.as_fd()];
+    let mut space = [MaybeUninit::uninit(); cmsg_space!(ScmRights(2))];
+    let mut control = SendAncillaryBuffer::new(&mut space);
+    if !control.push(SendAncillaryMessage::ScmRights(&descriptors)) {
+        return Err(io::Error::other("no room for two descriptors"));
+    }
+    let bytes = version.to_ne_bytes();
+    let sent = sendmsg(
+        connection,
+        &[IoSlice::new(&bytes)],
+        &mut control,
+        SendFlags::empty(),
+    )?;
+    if sent != bytes.len() {
+        return Err(io::Error::other("the version was cut short"));
+    }
+    Ok(())
+}
+
+/// Receives the version and the two sockets on `connection`, as the relay
+/// does.
+pub fn receive_sockets(
+    connection: BorrowedFd<'_>,
+) -> Result<(u32, ResolverSockets), ExchangeError> {
+    let mut bytes = [0; 4];
+    let mut space = [MaybeUninit::uninit(); cmsg_space!(ScmRights(2))];
+    let mut control = RecvAncillaryBuffer::new(&mut space);
+    let received = recvmsg(
+        connection,
+        &mut [IoSliceMut::new(&mut bytes)],
+        &mut control,
+        RecvFlags::CMSG_CLOEXEC,
+    )
+    .map_err(|error| ExchangeError::Io(error.to_string()))?;
+    let mut descriptors = Vec::new();
+    for message in control.drain() {
+        if let RecvAncillaryMessage::ScmRights(rights) = message {
+            descriptors.extend(rights);
+        }
+    }
+    if received.bytes == 0 && descriptors.is_empty() {
+        return Err(ExchangeError::Closed);
+    }
+    // More descriptors than the buffer holds were sent: the kernel closed
+    // the rest, and the message is not the exchange's message. Where the
+    // buffer holds exactly two, as on a 32-bit machine, the two that arrived
+    // would otherwise pass for the exchange's own descriptors.
+    if received.flags.contains(ReturnFlags::CTRUNC) {
+        return Err(ExchangeError::Descriptors);
+    }
+    if received.bytes != bytes.len() {
+        return Err(ExchangeError::Short);
+    }
+    let mut descriptors = descriptors.into_iter();
+    match (descriptors.next(), descriptors.next(), descriptors.next()) {
+        (Some(datagram), Some(listening), None) => Ok((
+            u32::from_ne_bytes(bytes),
+            ResolverSockets {
+                datagram,
+                listening,
+            },
+        )),
+        _ => Err(ExchangeError::Descriptors),
+    }
+}
+
+/// An exchange that did not give the relay its sockets.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ExchangeError {
+    /// The connection failed.
+    Io(String),
+    /// pamird closed the connection with nothing sent: it could not bind
+    /// the sockets.
+    Closed,
+    /// The version was cut short.
+    Short,
+    /// The message held other than two descriptors.
+    Descriptors,
+}
+
+impl Display for ExchangeError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        match self {
+            ExchangeError::Io(error) => write!(formatter, "{error}"),
+            ExchangeError::Closed => {
+                formatter.write_str("pamird closed the connection without the sockets")
+            }
+            ExchangeError::Short => formatter.write_str("the version was cut short"),
+            ExchangeError::Descriptors => {
+                formatter.write_str("the message did not hold the two sockets")
+            }
+        }
+    }
+}
+
+impl Error for ExchangeError {}

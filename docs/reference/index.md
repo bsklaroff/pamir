@@ -1,5 +1,7 @@
 # Reference
 
-- [API](api.md): every call, message, and field of the gRPC API, generated from the schema's
-  comments.
-- [Internals](internals/index.md): how Pamir works inside, for whoever changes it.
+The reference section describes Pamir's interfaces, behavior, and implementation in detail:
+
+- [API](api.md)
+- [Installer](installer.md)
+- [Internals](internals/index.md)

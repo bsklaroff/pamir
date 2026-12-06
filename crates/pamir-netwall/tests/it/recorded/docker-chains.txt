@@ -1,0 +1,57 @@
+table ip nat {
+	chain DOCKER {
+	}
+	chain PREROUTING {
+		type nat hook prerouting priority dstnat; policy accept;
+	}
+	chain OUTPUT {
+		type nat hook output priority dstnat; policy accept;
+	}
+	chain POSTROUTING {
+		type nat hook postrouting priority srcnat; policy accept;
+	}
+}
+table ip filter {
+	chain DOCKER {
+	}
+	chain DOCKER-FORWARD {
+	}
+	chain DOCKER-BRIDGE {
+	}
+	chain DOCKER-CT {
+	}
+	chain DOCKER-INTERNAL {
+	}
+	chain FORWARD {
+		type filter hook forward priority filter; policy drop;
+	}
+	chain DOCKER-USER {
+	}
+}
+table ip6 nat {
+	chain DOCKER {
+	}
+	chain PREROUTING {
+		type nat hook prerouting priority dstnat; policy accept;
+	}
+	chain OUTPUT {
+		type nat hook output priority dstnat; policy accept;
+	}
+}
+table ip6 filter {
+	chain DOCKER {
+	}
+	chain DOCKER-FORWARD {
+	}
+	chain DOCKER-BRIDGE {
+	}
+	chain DOCKER-CT {
+	}
+	chain DOCKER-INTERNAL {
+	}
+	chain FORWARD {
+		type filter hook forward priority filter; policy accept;
+	}
+	chain DOCKER-USER {
+	}
+}

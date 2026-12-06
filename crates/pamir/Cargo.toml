@@ -12,11 +12,14 @@ workspace = true
 
 [dependencies]
 clap.workspace = true
+pamir-netwall.workspace = true
 pamir-registry.workspace = true
 pamir-relay.workspace = true
+pamir-state-files.workspace = true
 pamird.workspace = true
+rustix = { workspace = true, features = ["fs", "process"] }
 
 [dev-dependencies]
-insta.workspace = true
+insta = { workspace = true, features = ["filters"] }
 insta-cmd.workspace = true
 tempfile.workspace = true

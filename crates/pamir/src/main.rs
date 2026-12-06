@@ -12,6 +12,7 @@ mod install;
 use std::{path::PathBuf, process::ExitCode};
 
 use clap::{Parser, Subcommand};
+use pamir_netwall::{Range, Requested, Uplinks};
 
 /// A small, fast, security-minded container orchestrator.
 #[derive(Parser)]
@@ -24,36 +25,65 @@ struct Arguments {
 #[derive(Subcommand)]
 enum Command {
     /// Run pamird, the node's service, as its unit does.
-    Daemon {
-        #[command(subcommand)]
-        command: Option<DaemonCommand>,
-    },
+    Daemon,
     /// Run the relay, as its unit does.
     Relay,
     /// Run the registry, as its unit does.
     Registry,
-    /// Set this host up to run Pamir, by writing the services' units.
+    /// Set this host up to run Pamir: write the services' units and
+    /// pamird's settings, and start the services.
     Install {
         /// The directory the host's files are under.
         #[arg(long, value_name = "DIRECTORY", default_value = "/")]
         root: PathBuf,
+        /// The node's range, a private /16 [default: the range in
+        /// pamird.conf, or 10.250.0.0/16]
+        #[arg(long, value_name = "PREFIX")]
+        range: Option<Range>,
+        /// The devices through which pods leave the host: `default`, for every
+        /// device of a default route, or names separated by commas [default:
+        /// the uplinks in pamird.conf, or `default`]
+        #[arg(long, value_name = "DEVICES")]
+        uplinks: Option<Uplinks>,
+        /// Whether the relay may bind a port below 1,024 [default: yes where
+        /// the relay's drop-in for low ports is there, or no]
+        #[arg(long, value_name = "YES_OR_NO", value_parser = yes_or_no_option)]
+        low_ports: Option<bool>,
+        /// Write the files, and name the commands that start, restart, and
+        /// reload the services in place of running them
+        #[arg(long)]
+        no_start: bool,
     },
-}
-
-#[derive(Subcommand)]
-enum DaemonCommand {
-    /// Make the floor's network namespace, as its unit does at boot.
-    FloorInit,
 }
 
 fn main() -> ExitCode {
     match Arguments::parse().command {
-        Command::Daemon { command: None } => pamird::run(),
-        Command::Daemon {
-            command: Some(DaemonCommand::FloorInit),
-        } => pamird::floor_init(),
+        Command::Daemon => pamird::run(),
         Command::Relay => pamir_relay::run(),
         Command::Registry => pamir_registry::run(),
-        Command::Install { root } => install::run(&root),
+        Command::Install {
+            root,
+            range,
+            uplinks,
+            low_ports,
+            no_start,
+        } => install::run(
+            &root,
+            &Requested {
+                range,
+                uplinks,
+                low_ports,
+            },
+            !no_start,
+        ),
+    }
+}
+
+/// Reads `yes` or `no` for an option.
+fn yes_or_no_option(value: &str) -> Result<bool, String> {
+    match value {
+        "yes" => Ok(true),
+        "no" => Ok(false),
+        _ => Err(format!("`{value}` is neither `yes` nor `no`")),
     }
 }

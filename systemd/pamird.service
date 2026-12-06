@@ -4,8 +4,6 @@
 # processes are not among them: its shim runs in containerd's unit.
 [Unit]
 Description=Pamir node service
-Requires=pamir-floor.service
-After=pamir-floor.service
 StartLimitIntervalSec=0
 
 [Service]

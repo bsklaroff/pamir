@@ -16,8 +16,21 @@ The control half of `pamird`: the API, namespaces, and Pamir's config.
 
 ## [pamir-worker](./pamir-worker)
 
-The worker half of `pamird`: pods through containerd, the floor, and the state files the relay and
+The worker half of `pamird`: pods through containerd, the services' runtime directories, the
+`nft` runner and the serving of the resolver's sockets, and the state files the relay and
 the registry read.
+
+## [pamir-netwall](./pamir-netwall)
+
+The netwall's rules: a node's settings and range, the two nftables tables as text, the values
+worked out for them, the netlink socket and the readings of the host, the reconcilers of the host
+and of the tables, the making of the netwall's namespace, a pod's network, the resolver's sockets,
+and what install decides.
+
+## [pamir-netlink-messages](./pamir-netlink-messages)
+
+Netlink messages, built and read as bytes: the route family's messages, nftables' events, and the
+listing, reading, and deletion of connection records.
 
 ## [pamir-relay](./pamir-relay)
 

@@ -27,10 +27,16 @@ pub use error::{ReadError, ShapeError, WriteError};
 pub use file_name::{FileNameError, Run, RunNumber, RunNumberError};
 pub use label::{Caller, Label, Labels, Manager, Who};
 
-/// The version of the relay's files. A pod's file, a namespace's file, the
-/// machine's file, and the relay's statuses all carry it. A change to any of
-/// them is a new version, and restarts both pamird and the relay.
+/// The version of the relay's files and exchanges. A pod's file, a
+/// namespace's file, the machine's file, the relay's statuses, and the
+/// resolver's exchange, which hands the relay its two sockets, all carry it.
+/// A change to any of them is a new version, and restarts both pamird and
+/// the relay.
 pub const RELAY_VERSION: u32 = 1;
+
+/// The relay's user, and its group of the same name. Install makes them,
+/// and pamird gives the relay's directories to them.
+pub const RELAY_USER: &str = "pamir-relay";
 
 /// The version of the registry's files: a namespace's file and the machine's
 /// file. A change to either is a new version, and restarts both pamird and

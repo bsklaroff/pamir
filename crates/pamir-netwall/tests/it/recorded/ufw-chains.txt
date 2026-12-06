@@ -1,0 +1,148 @@
+table ip filter {
+	chain ufw-before-logging-input {
+	}
+	chain ufw-before-logging-output {
+	}
+	chain ufw-before-logging-forward {
+	}
+	chain ufw-before-input {
+	}
+	chain ufw-before-output {
+	}
+	chain ufw-before-forward {
+	}
+	chain ufw-after-input {
+	}
+	chain ufw-after-output {
+	}
+	chain ufw-after-forward {
+	}
+	chain ufw-after-logging-input {
+	}
+	chain ufw-after-logging-output {
+	}
+	chain ufw-after-logging-forward {
+	}
+	chain ufw-reject-input {
+	}
+	chain ufw-reject-output {
+	}
+	chain ufw-reject-forward {
+	}
+	chain ufw-track-input {
+	}
+	chain ufw-track-output {
+	}
+	chain ufw-track-forward {
+	}
+	chain INPUT {
+		type filter hook input priority filter; policy drop;
+	}
+	chain OUTPUT {
+		type filter hook output priority filter; policy accept;
+	}
+	chain FORWARD {
+		type filter hook forward priority filter; policy drop;
+	}
+	chain ufw-logging-deny {
+	}
+	chain ufw-logging-allow {
+	}
+	chain ufw-skip-to-policy-input {
+	}
+	chain ufw-skip-to-policy-output {
+	}
+	chain ufw-skip-to-policy-forward {
+	}
+	chain ufw-not-local {
+	}
+	chain ufw-user-input {
+	}
+	chain ufw-user-output {
+	}
+	chain ufw-user-forward {
+	}
+	chain ufw-user-logging-input {
+	}
+	chain ufw-user-logging-output {
+	}
+	chain ufw-user-logging-forward {
+	}
+	chain ufw-user-limit {
+	}
+	chain ufw-user-limit-accept {
+	}
+}
+table ip6 filter {
+	chain ufw6-before-logging-input {
+	}
+	chain ufw6-before-logging-output {
+	}
+	chain ufw6-before-logging-forward {
+	}
+	chain ufw6-before-input {
+	}
+	chain ufw6-before-output {
+	}
+	chain ufw6-before-forward {
+	}
+	chain ufw6-after-input {
+	}
+	chain ufw6-after-output {
+	}
+	chain ufw6-after-forward {
+	}
+	chain ufw6-after-logging-input {
+	}
+	chain ufw6-after-logging-output {
+	}
+	chain ufw6-after-logging-forward {
+	}
+	chain ufw6-reject-input {
+	}
+	chain ufw6-reject-output {
+	}
+	chain ufw6-reject-forward {
+	}
+	chain ufw6-track-input {
+	}
+	chain ufw6-track-output {
+	}
+	chain ufw6-track-forward {
+	}
+	chain INPUT {
+		type filter hook input priority filter; policy drop;
+	}
+	chain OUTPUT {
+		type filter hook output priority filter; policy accept;
+	}
+	chain FORWARD {
+		type filter hook forward priority filter; policy drop;
+	}
+	chain ufw6-logging-deny {
+	}
+	chain ufw6-logging-allow {
+	}
+	chain ufw6-skip-to-policy-input {
+	}
+	chain ufw6-skip-to-policy-output {
+	}
+	chain ufw6-skip-to-policy-forward {
+	}
+	chain ufw6-user-input {
+	}
+	chain ufw6-user-output {
+	}
+	chain ufw6-user-forward {
+	}
+	chain ufw6-user-logging-input {
+	}
+	chain ufw6-user-logging-output {
+	}
+	chain ufw6-user-logging-forward {
+	}
+	chain ufw6-user-limit {
+	}
+	chain ufw6-user-limit-accept {
+	}
+}

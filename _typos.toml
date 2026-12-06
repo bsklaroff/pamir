@@ -10,6 +10,13 @@
 ignore-hidden = false
 extend-exclude = [".git/", "crates/pamir-containerd/proto/"]
 
-# `flate2` is a crate's name.
+# `flate2` is a crate's name, and `WRONLY` is the kernel's flag for a file
+# opened to write only.
 [default.extend-identifiers]
 flate2 = "flate2"
+WRONLY = "WRONLY"
+
+# `iif` and `oif` are nftables' words for a packet's way in and way out.
+[default.extend-words]
+iif = "iif"
+oif = "oif"

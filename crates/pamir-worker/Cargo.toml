@@ -9,3 +9,14 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+pamir-netwall.workspace = true
+pamir-state-files.workspace = true
+rustix = { workspace = true, features = ["fs"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "time"] }
+
+[dev-dependencies]
+insta.workspace = true
+rustix = { workspace = true, features = ["mount", "net", "thread"] }
+tempfile.workspace = true
