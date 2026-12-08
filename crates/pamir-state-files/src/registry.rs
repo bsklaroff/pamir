@@ -11,7 +11,7 @@ use std::{
     str::FromStr,
 };
 
-use pamir_wire_format::name;
+use pamir_identifiers as name;
 use serde::{Deserialize, Serialize};
 
 use crate::{

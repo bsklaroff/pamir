@@ -8,8 +8,8 @@ use std::{
     net::Ipv4Addr,
 };
 
+use pamir_identifiers::{Namespace, PodName};
 use pamir_netlink_messages::kernel::RT_TABLE_MAIN;
-use pamir_wire_format::name::{Namespace, PodName};
 
 use crate::{BlockNumber, DeviceName, Opened, Prefix, Range, Uplinks, merge};
 

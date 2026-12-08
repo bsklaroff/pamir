@@ -1,7 +1,10 @@
+//! Integration tests of `pamir-identifiers`, through the interface every
+//! program uses to read names.
+
 use std::{error::Error, fmt::Write};
 
 use insta::assert_snapshot;
-use pamir_wire_format::name::{ContainerName, Hostname, Namespace, PodName, SocketName};
+use pamir_identifiers::{ContainerName, Hostname, Namespace, PodName, SocketName};
 
 /// A name must be a DNS label, so it cannot lead a path astray.
 #[test]

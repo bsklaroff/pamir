@@ -34,8 +34,9 @@ allow-wildcard-paths = true
 # calls. A dependency that turns on a feature outside the list fails this check.
 #
 # `signal` is there for `SIGTERM` and `SIGINT`, which `pamir-service-lifecycle`
-# turns into a service's request to stop. tokio installs a handler only for a
-# signal it is asked to wait for, so the feature brings in no other.
+# turns into a service's request to stop. netshim stops on `SIGTERM` the same
+# way. tokio installs a handler only for a signal it is asked to wait for, so
+# the feature brings in no other.
 #
 # `test-util` stops and moves tokio's clock, for tests of a deadline or a
 # wait. Only a crate's development dependencies turn it on. This check reads

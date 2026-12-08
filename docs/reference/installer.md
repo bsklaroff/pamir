@@ -1,9 +1,9 @@
 # Installer
 
 `pamir install` sets a host up to run Pamir. It writes the units of Pamir's three services,
-`pamird`, `pamir-relay`, and `pamir-registry`, with `pamird`'s settings and the relay's user. It
-also writes systemd drop-in files that add settings to containerd's unit. Then it has systemd start
-the services.
+`pamird`, `pamir-relay`, and `pamir-registry`, with pamird's settings and the relay's user. It also
+writes systemd drop-in files that add settings to containerd's unit. Then it has systemd start the
+services.
 
 Install does not move the `pamir` binary; it assumes the binary is already at
 `/usr/local/bin/pamir`. During an upgrade, the binary is replaced and install is run again, and
@@ -33,10 +33,10 @@ write that is masked or is not a file, and a `pamird.conf` it cannot read.
 
 | Path | Holds |
 |---|---|
-| `/usr/local/lib/systemd/system/pamird.service` | `pamird`'s unit |
+| `/usr/local/lib/systemd/system/pamird.service` | pamird's unit |
 | `/usr/local/lib/systemd/system/pamir-relay.service` | the relay's unit |
 | `/usr/local/lib/systemd/system/pamir-registry.service` | the registry's unit |
-| `/etc/pamir/pamird.conf` | `pamird`'s settings |
+| `/etc/pamir/pamird.conf` | pamird's settings |
 | `/etc/sysusers.d/pamir.conf` | the relay's user and its group, both `pamir-relay`, for systemd to make |
 | `/etc/systemd/system/containerd.service.d/pamir.conf` | containerd's drop-in, `TasksMax=infinity` |
 | `/etc/systemd/system/pamir-relay.service.d/low-ports.conf` | the relay's drop-in, granting `CAP_NET_BIND_SERVICE`, there exactly where low ports are allowed |
@@ -47,9 +47,9 @@ containerd's tasks no cap.
 
 ## pamird's settings
 
-`/etc/pamir/pamird.conf` holds `pamird`'s settings for the node. `pamird` reads the file at each
-start, and nothing watches it, so a change takes effect at the next start. If the file is missing,
-`pamird` uses the default of each setting.
+`/etc/pamir/pamird.conf` holds pamird's settings for the node. pamird reads the file at each start,
+and nothing watches it, so a change takes effect at the next start. If the file is missing, pamird
+uses the default of each setting.
 
 ```text
 range = 10.250.0.0/16
@@ -69,7 +69,7 @@ so pods go where the host goes, a VPN's tunnel included.
 When the root is `/`, install reads the host before it writes anything. It refuses, and writes
 nothing, where Pamir would not work: a route or an address of the host takes a range given with
 `--range`, or the default, the range would change while pods run, the host has a `pamir0` or the
-netwall an `up` that `pamird` did not make, `nft` is missing, or install is not run as
+netwall an `up` that pamird did not make, `nft` is missing, or install is not run as
 `/usr/local/bin/pamir`.
 
 Otherwise it reports what it found and goes on, such as the uplinks, a range kept in `pamird.conf`

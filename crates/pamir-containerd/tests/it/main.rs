@@ -23,12 +23,12 @@ use pamir_containerd::{
     client::Namespaced,
     follow::Followed,
 };
+use pamir_identifiers::Namespace;
 use pamir_image_store::{
     lease::{Expiry, Lease, LeaseId},
     namespace::ContainerdNamespace,
     record::Algorithm,
 };
-use pamir_wire_format::name::Namespace;
 use prost::bytes::Bytes;
 use tokio::{sync::mpsc::Receiver, time::sleep};
 use tonic::{Code, Status};

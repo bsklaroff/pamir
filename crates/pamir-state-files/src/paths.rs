@@ -10,7 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use pamir_wire_format::name::{ContainerName, Namespace};
+use pamir_identifiers::{ContainerName, Namespace};
 
 use crate::{Run, relay::NamespaceSocket};
 

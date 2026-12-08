@@ -6,16 +6,17 @@ use pamir_netlink_messages::{
     kernel::{IFLA_IFNAME, RTA_MULTIPATH, RTM_NEWADDR, RTM_NEWLINK, RTM_NEWROUTE, RTM_NEWRULE},
     messages,
     route::{
-        Address, Link, NewRoute, Route, Rule, delete_address, delete_link, delete_route,
-        delete_rule, dump_addresses, dump_links, dump_routes, dump_rules, get_link, new_address,
-        new_route, new_rule, new_veth, set_up,
+        Address, DeviceRoute, Link, NewRoute, Route, Rule, delete_address, delete_link,
+        delete_route, delete_rule, dump_addresses, dump_links, dump_routes, dump_rules, get_link,
+        new_address, new_device_route, new_route, new_rule, new_veth, set_up,
     },
 };
 
 use crate::{hex, recorded};
 
-/// Each request the netwall sends, as the bytes the socket sends with
-/// sequence number 1.
+/// Each request the netwall and netshim send, and a route by loopback with a
+/// source that nothing sends yet, as the bytes the socket sends with sequence
+/// number 1.
 #[test]
 fn builds_each_request() -> Result<(), Box<dyn Error>> {
     let link = NewRoute {
@@ -31,6 +32,16 @@ fn builds_each_request() -> Result<(), Box<dyn Error>> {
         gateway: "10.250.1.0".parse()?,
         device: 2,
         source: Some("10.250.1.1".parse()?),
+    };
+    let loopback = DeviceRoute {
+        destination: "0.0.0.0".parse()?,
+        length: 0,
+        device: 1,
+        source: None,
+    };
+    let loopback_with_source = DeviceRoute {
+        source: Some("240.0.0.0".parse()?),
+        ..loopback
     };
     let mut built = String::new();
     for (name, request) in [
@@ -65,6 +76,14 @@ fn builds_each_request() -> Result<(), Box<dyn Error>> {
         (
             "new_route a pod's default, with its source",
             new_route(&pod),
+        ),
+        (
+            "new_device_route a default by loopback",
+            new_device_route(&loopback),
+        ),
+        (
+            "new_device_route a default by loopback, with its source",
+            new_device_route(&loopback_with_source),
         ),
         ("dump_rules", dump_rules()),
         (
@@ -150,6 +169,17 @@ fn builds_each_request() -> Result<(), Box<dyn Error>> {
     02 00 00 00 fe 04 00 01 00 00 00 00 08 00 01 00
     00 00 00 00 08 00 05 00 0a fa 01 00 08 00 04 00
     02 00 00 00 08 00 07 00 0a fa 01 01
+
+    new_device_route a default by loopback:
+    2c 00 00 00 18 00 05 05 01 00 00 00 00 00 00 00
+    02 00 00 00 fe 04 fd 01 00 00 00 00 08 00 01 00
+    00 00 00 00 08 00 04 00 01 00 00 00
+
+    new_device_route a default by loopback, with its source:
+    34 00 00 00 18 00 05 05 01 00 00 00 00 00 00 00
+    02 00 00 00 fe 04 fd 01 00 00 00 00 08 00 01 00
+    00 00 00 00 08 00 04 00 01 00 00 00 08 00 07 00
+    f0 00 00 00
 
     dump_rules:
     1c 00 00 00 22 00 01 03 01 00 00 00 00 00 00 00

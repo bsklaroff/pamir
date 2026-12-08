@@ -11,7 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-pamir-wire-format.workspace = true
+pamir-identifiers.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 sha2.workspace = true

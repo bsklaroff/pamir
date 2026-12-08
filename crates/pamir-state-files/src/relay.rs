@@ -13,7 +13,7 @@ use std::{
     str::FromStr,
 };
 
-use pamir_wire_format::name::{self, ContainerName, PodName, SocketName};
+use pamir_identifiers::{self as name, ContainerName, PodName, SocketName};
 use serde::{Deserialize, Serialize};
 
 use crate::{

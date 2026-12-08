@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use pamir_wire_format::name::PodName;
+use pamir_identifiers::PodName;
 
 use crate::{ShapeError, set};
 

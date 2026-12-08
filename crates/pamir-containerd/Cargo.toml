@@ -32,7 +32,7 @@ http-body-util.workspace = true
 hyper = { workspace = true, features = ["client", "http1", "http2", "server"] }
 insta = { workspace = true, features = ["filters"] }
 pamir-containerd-fake.workspace = true
-pamir-wire-format.workspace = true
+pamir-identifiers.workspace = true
 rustix = { workspace = true, features = ["process"] }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

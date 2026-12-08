@@ -20,8 +20,10 @@ hyper = "1.13.0"
 hyper-util = { version = "0.1.21", default-features = false }
 insta = "1.49.0"
 insta-cmd = "0.7.0"
+libc = "0.2.191"
 pamir-containerd = { path = "crates/pamir-containerd" }
 pamir-containerd-fake = { path = "crates/pamir-containerd-fake" }
+pamir-identifiers = { path = "crates/pamir-identifiers" }
 pamir-image-store = { path = "crates/pamir-image-store" }
 pamir-netlink-messages = { path = "crates/pamir-netlink-messages" }
 pamir-netwall = { path = "crates/pamir-netwall" }
@@ -29,7 +31,7 @@ pamir-registry = { path = "crates/pamir-registry" }
 pamir-relay = { path = "crates/pamir-relay" }
 pamir-service-lifecycle = { path = "crates/pamir-service-lifecycle" }
 pamir-state-files = { path = "crates/pamir-state-files" }
-pamir-wire-format = { path = "crates/pamir-wire-format" }
+pamir-wire-protocol = { path = "crates/pamir-wire-protocol" }
 pamird = { path = "crates/pamird" }
 prost = "0.14.6"
 prost-reflect = "0.16.5"

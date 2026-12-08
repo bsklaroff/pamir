@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use pamir_wire_format::name::Namespace;
+use pamir_identifiers::Namespace;
 
 use crate::{BlockNumber, PairNumber};
 

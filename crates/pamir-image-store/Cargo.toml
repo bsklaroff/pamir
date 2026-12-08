@@ -11,7 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-pamir-wire-format.workspace = true
+pamir-identifiers.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }

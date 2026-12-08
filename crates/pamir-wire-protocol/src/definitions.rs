@@ -6,7 +6,7 @@
 //! keeps for it.
 //! The definitions come from pamird and not from the relay, so the relay cannot
 //! make a netshim dial a port that its pod did not declare. See
-//! `docs/reference/internals/wire-format.md`.
+//! `docs/reference/internals/wire-protocol.md`.
 
 use std::{
     error::Error,
@@ -14,9 +14,10 @@ use std::{
     num::{NonZeroU16, NonZeroU32},
 };
 
+use pamir_identifiers::SocketName;
+
 use crate::{
-    frame::{self, DefinitionKind, FieldError, FramingError, HEADER_LENGTH, Kind, Version},
-    name::SocketName,
+    frame::{self, DefinitionKind, FieldError, HEADER_LENGTH, HeaderError, Kind, Version},
     write_name,
 };
 
@@ -96,8 +97,8 @@ pub struct Definitions {
 /// An error reading or building a pod's definitions.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DefinitionsError {
-    /// A frame's framing could not be read.
-    Framing { frame: usize, error: FramingError },
+    /// A frame's header could not be read.
+    Header { frame: usize, error: HeaderError },
     /// A frame's fields could not be read.
     Field { frame: usize, error: FieldError },
     /// The file ends part way through a frame.
@@ -115,7 +116,7 @@ pub enum DefinitionsError {
 impl Display for DefinitionsError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Framing { frame, error } => write!(formatter, "frame {frame}: {error}"),
+            Self::Header { frame, error } => write!(formatter, "frame {frame}: {error}"),
             Self::Field { frame, error } => write!(formatter, "frame {frame}: {error}"),
             Self::Cut { frame } => write!(formatter, "the file ends within frame {frame}"),
             Self::SecondEgressProxy { frame } => {
@@ -134,7 +135,7 @@ impl Display for DefinitionsError {
 impl Error for DefinitionsError {}
 
 impl Definitions {
-    /// The file's name in a pod's directory under the socket root.
+    /// The file's name in a pod's netshim directory.
     pub const FILE_NAME: &str = "definitions";
 
     /// Fails if two of the listeners and upstreams share a name.
@@ -187,11 +188,11 @@ impl Definitions {
             if bytes.is_empty() {
                 return Err(DefinitionsError::NoEnd);
             }
-            let (framing, rest) = bytes
+            let (header_bytes, rest) = bytes
                 .split_first_chunk::<HEADER_LENGTH>()
                 .ok_or(DefinitionsError::Cut { frame: index })?;
-            let header = frame::header(*framing, Kind::definition).map_err(|error| {
-                DefinitionsError::Framing {
+            let header = frame::header(*header_bytes, Kind::definition).map_err(|error| {
+                DefinitionsError::Header {
                     frame: index,
                     error,
                 }

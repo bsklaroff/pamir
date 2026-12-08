@@ -1,14 +1,14 @@
 # State files
 
-`pamird`, the relay, and the registry run as separate services, and each is restarted on its own.
-While they run, they share nothing but state files under `/run/pamir`. `pamird` writes what the
-relay and the registry should do, and the relay writes back what it did.
+pamird, the relay, and the registry run as separate services, and each is restarted on its own.
+While they run, they share nothing but state files under `/run/pamir`. pamird writes what the relay
+and the registry should do, and the relay writes back what it did.
 
 The `pamir-state-files` crate holds the format of each file, in four modules:
 
-- `relay`: the files `pamird` writes for the relay
-- `registry`: the files `pamird` writes for the registry
-- `status`: the statuses the relay writes for `pamird`
+- `relay`: the files pamird writes for the relay
+- `registry`: the files pamird writes for the registry
+- `status`: the statuses the relay writes for pamird
 - `paths`: where each run of a pod keeps its sockets, named pipes (FIFOs), and output
 
 The crate turns values into bytes and bytes into values, and makes no system calls. The programs
@@ -19,15 +19,15 @@ read and watch the directories themselves. netshim reads none of these files.
 
 | Type | Directory | Name | Description |
 |---|---|---|---|
-| `relay::Pod` | `/run/pamir/relay` | `pod.<namespace>.<pod>.json` | from `pamird` to the relay: what the relay needs to carry one pod's connections |
-| `relay::Namespace` | `/run/pamir/relay` | `namespace.<namespace>.json` | from `pamird` to the relay: who may open a namespace's sockets, and its pods' resolvers and connection limit |
-| `relay::Machine` | `/run/pamir/relay` | `machine.json` | from `pamird` to the relay: the host's published ports, and the relay's connection and output limits |
-| `registry::Namespace` | `/run/pamir/registry` | `namespace.<namespace>.json` | from `pamird` to the registry: the keys and limits of a namespace's registry |
-| `registry::Machine` | `/run/pamir/registry` | `machine.json` | from `pamird` to the registry: the image store's reserve, and where containerd keeps its data |
-| `status::Status` | `/run/pamir/relay-status` | `pod.<namespace>.<pod>.<run_number>.json` | from the relay to `pamird`: what the relay did with a run's pod file |
-| `status::Machine` | `/run/pamir/relay-status` | `machine.json` | from the relay to `pamird`: the host's published ports the relay could not bind |
+| `relay::Pod` | `/run/pamir/relay` | `pod.<namespace>.<pod>.json` | from pamird to the relay: what the relay needs to carry one pod's connections |
+| `relay::Namespace` | `/run/pamir/relay` | `namespace.<namespace>.json` | from pamird to the relay: who may open a namespace's sockets, and its pods' resolvers and connection limit |
+| `relay::Machine` | `/run/pamir/relay` | `machine.json` | from pamird to the relay: the host's published ports, and the relay's connection and output limits |
+| `registry::Namespace` | `/run/pamir/registry` | `namespace.<namespace>.json` | from pamird to the registry: the keys and limits of a namespace's registry |
+| `registry::Machine` | `/run/pamir/registry` | `machine.json` | from pamird to the registry: the image store's reserve, and where containerd keeps its data |
+| `status::Status` | `/run/pamir/relay-status` | `pod.<namespace>.<pod>.<run_number>.json` | from the relay to pamird: what the relay did with a run's pod file |
+| `status::Machine` | `/run/pamir/relay-status` | `machine.json` | from the relay to pamird: the host's published ports the relay could not bind |
 
-A `<run_number>` numbers one run of a pod. `pamird` takes it from a counter it keeps for the whole
+A `<run_number>` numbers one run of a pod. pamird takes it from a counter it keeps for the whole
 node, so no two runs share one, even under a reused id.
 
 ## What each file holds
@@ -42,7 +42,7 @@ file with a field missing.
 
 ### `relay::Pod`
 
-From `pamird` to the relay: what the relay needs to carry one pod's connections.
+From pamird to the relay: what the relay needs to carry one pod's connections.
 
 ```json
 {
@@ -86,14 +86,14 @@ From `pamird` to the relay: what the relay needs to carry one pod's connections.
 | `address` | an IPv4 address, or `null` | an `internet` pod's address, by which the relay tells whose DNS query it is |
 
 A `path` listener is a socket file the pod's program binds in `/run/pod`, and each connection to it
-starts with a [stamp](wire-format.md#stamps) naming the caller. A `port` listener is a loopback TCP
-port, for a program that can only listen on TCP. Its connections carry no stamp, since any program
-in the pod could dial the port and write one.
+starts with a [stamp](wire-protocol.md#stamps) naming the caller. A `port` listener is a loopback
+TCP port, for a program that can only listen on TCP. Its connections carry no stamp, since any
+program in the pod could dial the port and write one.
 
 ### `relay::Namespace`
 
-From `pamird` to the relay: who may open a namespace's sockets, and its pods' resolvers and
-connection limit.
+From pamird to the relay: who may open a namespace's sockets, and its pods' resolvers and connection
+limit.
 
 ```json
 {
@@ -119,8 +119,7 @@ connection limit.
 
 ### `relay::Machine`
 
-From `pamird` to the relay: the host's published ports, and the relay's connection and output
-limits.
+From pamird to the relay: the host's published ports, and the relay's connection and output limits.
 
 ```json
 {
@@ -146,7 +145,7 @@ limits.
 
 ### `registry::Namespace`
 
-From `pamird` to the registry: the keys and limits of a namespace's registry.
+From pamird to the registry: the keys and limits of a namespace's registry.
 
 ```json
 {
@@ -168,7 +167,7 @@ containerd namespace `pamir-<namespace>`.
 
 ### `registry::Machine`
 
-From `pamird` to the registry: the [image store's reserve](image-store.md#the-reserve), and where
+From pamird to the registry: the [image store's reserve](image-store.md#the-reserve), and where
 containerd keeps its data.
 
 ```json
@@ -188,7 +187,7 @@ containerd keeps its data.
 
 ### `status::Status`
 
-From the relay to `pamird`: what the relay did with a run's pod file.
+From the relay to pamird: what the relay did with a run's pod file.
 
 ```json
 {
@@ -205,7 +204,7 @@ From the relay to `pamird`: what the relay did with a run's pod file.
 
 ### `status::Machine`
 
-From the relay to `pamird`: the host's published ports the relay could not bind.
+From the relay to pamird: the host's published ports the relay could not bind.
 
 ```json
 {
@@ -221,7 +220,7 @@ From the relay to `pamird`: the host's published ports the relay could not bind.
 | `unbound` | `{"address", "port", "reason"}` each, sorted by address, then port | the host's published ports the relay could not bind, and why; a port not listed is bound |
 
 The relay sets `machine_digest` to the SHA-256 digest of the `relay::Machine` file it last read, as
-`pamird` wrote it. `pamird` takes a status as the answer to the file it wrote only when the digests
+pamird wrote it. pamird takes a status as the answer to the file it wrote only when the digests
 match, so it never mistakes the answer to an older file for the answer to the current one.
 
 ## Callers
@@ -265,13 +264,13 @@ reason, by escaping every character that is not printable ASCII and cutting the 
 
 ## Paths
 
-`pamird` makes a run's directories, and the relay finds them from the names in the pod's file. Both
+pamird makes a run's directories, and the relay finds them from the names in the pod's file. Both
 work out each path with the functions in `paths`, so the two cannot disagree.
 
 | Path | Holds |
 |---|---|
 | `/run/pamir/sockets/<namespace>.<pod>.<run_number>` | the run's sockets |
-| `/run/pamir/output/<namespace>.<pod>.<run_number>/<container>.stdout` and `.stderr` | the named pipes (FIFOs) that receive each container's output and errors, written by containerd's shim and read by the relay; netshim's pipes are named `netshim`, a name `pamir-wire-format` reserves |
+| `/run/pamir/output/<namespace>.<pod>.<run_number>/<container>.stdout` and `.stderr` | the named pipes (FIFOs) that receive each container's output and errors, written by containerd's shim and read by the relay; netshim's pipes are named `netshim`, a name [`pamir-identifiers`](identifiers.md) reserves |
 | `/var/lib/pamir/logs/<namespace>.<pod>.<run_number>` | the log files the relay writes from those pipes |
 | `/run/pamir/ns/<namespace>/api.sock` and `registry.sock` | the namespace's management API and registry |
 

@@ -1,6 +1,6 @@
 //! The rig of the system tests: the refusal to run outside a user namespace,
-//! and a network namespace of the test's own. The netwall's and the
-//! worker's system tests share it.
+//! and a network namespace of the test's own. The netwall's, the worker's,
+//! and netshim's system tests share it.
 
 use std::{
     error::Error,
@@ -19,7 +19,7 @@ fn refuse_outside_a_user_namespace() -> Result<(), Box<dyn Error>> {
     if map.split_whitespace().eq(["0", "0", "4294967295"]) {
         return Err(
             "the system tests run as root of a user namespace: run them with \
-                    `just test-netwall`"
+                    `just test-system`"
                 .into(),
         );
     }

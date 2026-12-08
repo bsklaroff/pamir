@@ -1,9 +1,10 @@
-//! The names that users of Pamir give to namespaces, pods, containers,
-//! listeners, and upstreams, and the names a program in a pod looks up.
+//! A type for each kind of name that comes from users: the names they give to
+//! namespaces, pods, containers, listeners, and upstreams, and the host names
+//! their programs look up.
 //!
 //! Pamir puts a name of the first kind into file paths, so it must be a DNS
 //! label. A label has no `/` and no `.`, so it cannot lead out of its
-//! directory. See `docs/reference/internals/wire-format.md`.
+//! directory. See `docs/reference/internals/identifiers.md`.
 
 use std::{
     error::Error,
@@ -84,7 +85,7 @@ fn label(bytes: &[u8], maximum: usize, hyphens: Hyphens) -> Result<Box<str>, Nam
 macro_rules! name {
     (
         $(#[$documentation:meta])*
-        $name:ident, $maximum:literal, $hyphens:expr, [$($reserved:literal),*]
+        $name:ident, $maximum:literal, $hyphens:expr, [$($reserved:expr),*]
     ) => {
         $(#[$documentation])*
         #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -103,10 +104,10 @@ macro_rules! name {
 
             fn try_from(bytes: &[u8]) -> Result<Self, NameError> {
                 let name = label(bytes, Self::MAXIMUM_LENGTH, $hyphens)?;
-                match &*name {
-                    $($reserved => Err(NameError::Reserved),)*
-                    _ => Ok(Self(name)),
+                if [$($reserved),*].contains(&&*name) {
+                    return Err(NameError::Reserved);
                 }
+                Ok(Self(name))
             }
         }
 
@@ -155,10 +156,54 @@ name! {
 }
 
 name! {
-    /// A listener's or an upstream's name. `ingress` and `egress` are the
-    /// sockets that join a pod's netshim to the relay.
-    SocketName, 29, Hyphens::Any, ["ingress", "egress"]
+    /// A listener's or an upstream's name. The names of the two
+    /// [`RelaySocket`]s are reserved.
+    SocketName, 29, Hyphens::Any, [RelaySocket::Ingress.name(), RelaySocket::Egress.name()]
 }
+
+/// A socket in a pod's netshim directory that joins the pod's netshim to the
+/// relay.
+/// [`SocketName`] reserves each one's name, so no listener or upstream is
+/// named after one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RelaySocket {
+    /// `egress.sock`. The relay listens, and netshim connects for each
+    /// connection a program in the pod opens.
+    Egress,
+    /// `ingress.sock`. netshim listens, and the relay connects for each
+    /// connection it delivers into the pod and for the control connection.
+    Ingress,
+}
+
+impl RelaySocket {
+    /// The name the socket reserves.
+    pub fn name(self) -> &'static str {
+        self.name_and_file().0
+    }
+
+    /// The socket's file in the netshim directory.
+    pub fn file(self) -> &'static str {
+        self.name_and_file().1
+    }
+
+    fn name_and_file(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Egress => ("egress", "egress.sock"),
+            Self::Ingress => ("ingress", "ingress.sock"),
+        }
+    }
+}
+
+/// The loopback port where netshim takes the connections a pod's programs
+/// dial, where the pod has an egress proxy. The pod's rules send it each TCP
+/// connection that is not for `127.0.0.0/8`. netshim holds the port, so no
+/// program in such a pod can listen there.
+pub const NETSHIM_DIAL_PORT: u16 = 10301;
+
+/// The loopback port where netshim answers a pod's lookups, where the pod has
+/// an egress proxy. The pod's rules send it each UDP datagram for port 53 that
+/// is not for `127.0.0.0/8`.
+pub const NETSHIM_LOOKUP_PORT: u16 = 10302;
 
 /// A name a program in a pod looked up: labels of 1 to 63 lowercase
 /// letters, digits, `-`, and `_`, joined by single dots.
@@ -192,7 +237,7 @@ impl Display for HostnameError {
         write!(
             formatter,
             "a looked-up name has at most {} bytes: labels of 1 to 63 lowercase letters, digits, \
-             `-` and `_`, joined by single dots. It does not begin with `-`, and its last label \
+             `-`, and `_`, joined by single dots. It does not begin with `-`, and its last label \
              is not a number",
             Hostname::MAXIMUM_LENGTH
         )

@@ -5,7 +5,7 @@ image record in a namespace's containerd namespace is that namespace's image, wh
 
 Three kinds of program write to the store:
 
-- `pamird` writes for Pamir's image API.
+- pamird writes for Pamir's image API.
 - Pamir's registry serves each namespace's registry straight from containerd's store, and keeps no
   storage of its own. A push lands in containerd, and a pull from the registry reads from
   containerd. A registry usually keeps its own storage, apart from any runtime's store.
@@ -15,8 +15,8 @@ Three kinds of program write to the store:
   checks a push that comes through its own registry, so a build on the host can use the reserve's
   space or move a tag.
 
-The `pamir-image-store` crate holds the rules `pamird` and the registry share for the store, so that
-a record either one writes reads the same way to the other. The rules are in five modules:
+The `pamir-image-store` crate holds the rules pamird and the registry share for the store, so that a
+record either one writes reads the same way to the other. The rules are in five modules:
 
 - `namespace`: the containerd namespace that corresponds to a Pamir namespace
 - `record`: the name of an image record
@@ -26,7 +26,7 @@ a record either one writes reads the same way to the other. The rules are in fiv
 
 `pamir-image-store` makes no containerd calls. Its caller reads from containerd through
 `pamir-containerd`, passes what it read to a `pamir-image-store` function, and carries out the
-answer. For example, `pamird` passes `pamir-containerd`'s listing of namespaces to
+answer. For example, pamird passes `pamir-containerd`'s listing of namespaces to
 `pamir-image-store`'s `namespace::take_up` function, and makes the namespace if the answer is
 `Make`.
 
@@ -149,9 +149,9 @@ Pamir has three kinds of lease, marked by the label `pamir.dev/lease`:
 `Lease::read` uses the label to tell a lease Pamir made from one that another program made, such
 as a builder. `lease::filter` gives the filter that lists one kind.
 
-`pamird` keeps one start lease in each containerd namespace, with the id `pamir-start`, and puts
-every new container's writable layer under it. A lease made and deleted for each start would slow
-every start down.
+pamird keeps one start lease in each containerd namespace, with the id `pamir-start`, and puts every
+new container's writable layer under it. A lease made and deleted for each start would slow every
+start down.
 
 An upload lease also carries its repository, in the label `pamir.dev/repository`, and the time it
 ends, in containerd's own label `containerd.io/gc.expire`. containerd removes the lease after that

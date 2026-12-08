@@ -95,6 +95,15 @@ containerd_sha256 := "02ad3a7e80d7d2c018c7134d5eca7e301283db6895f100b957fb52ad8e
 containerd_kept := justfile_directory() + "/target/containerd/" + containerd_version
 containerd_archive := "containerd-static-" + containerd_version + "-linux-amd64.tar.gz"
 
+# netshim's tests under gVisor use the gVisor release netshim is built and
+# tested for. Its archive is held to the SHA-512 gVisor publishes beside it.
+runsc_version := "20261123.2"
+runsc_sha512 := (
+    "bd0c27a0ad9489d5df82bce740512311db01755e2bc5be66564bbdf8febddf8e" +
+    "ec46881a1d02fc79f7b2d167b6a320dc7596259df4d20f2e8dcf36db2273e967"
+)
+runsc_kept := justfile_directory() + "/target/runsc/" + runsc_version
+
 buildkit_version := "0.33.1"
 systemd_version := "259"
 zensical := "uv run --locked --only-group docs zensical"
@@ -318,6 +327,37 @@ test-netwall:
 test-services:
     cargo nextest run --locked -p pamir --test system --run-ignored only
 
+# netshim's system tests run its program in network namespaces of their own,
+# under rootlesskit as the netwall's system tests do, and in rootless gVisor
+# sandboxes. A sandbox takes the runsc this recipe fetches. That runsc runs its
+# sentry from the directory beside it.
+#
+# Run netshim's system tests, against the kernel, `nft`, `ip`, and gVisor.
+test-netshim: runsc-release
+    PAMIR_TEST_RUNSC="{{ runsc_kept }}/runsc" rootlesskit cargo nextest run --locked \
+        -p pamir-netshim --test system --run-ignored only
+
+# Fetches the gVisor release for the tests, checks it against its hash, and
+# takes runsc and its sentry's directory out of it, as `containerd-release`
+# does for containerd.
+[private]
+runsc-release:
+    mkdir -p "{{ runsc_kept }}"
+    cd "{{ runsc_kept }}"; [[ -f gvisor.tar.bz2 ]] \
+        || { fetched=$(mktemp -p . fetched-XXXXXX); trap 'rm -f "$fetched"' EXIT; \
+            curl -sSfL --output "$fetched" \
+                "https://storage.googleapis.com/gvisor/releases/release/{{ runsc_version }}/x86_64/gvisor.tar.bz2"; \
+            mv "$fetched" gvisor.tar.bz2; }
+    cd "{{ runsc_kept }}"; \
+        echo "{{ runsc_sha512 }}  gvisor.tar.bz2" | sha512sum --check --quiet \
+            || { echo "the archive kept under target/ is not gVisor's release:" \
+                "remove {{ runsc_kept }} and run this again" >&2; exit 1; }; \
+        [[ -f runsc ]] \
+            || { taken=$(mktemp -d -p . taken-XXXXXX); trap 'rm -rf "$taken"' EXIT; \
+                tar -xjf gvisor.tar.bz2 -C "$taken" runsc gvisor-bin; \
+                mv -T "$taken/gvisor-bin" gvisor-bin 2>/dev/null || [[ -d gvisor-bin ]]; \
+                mv "$taken/runsc" runsc; }
+
 # Fetches the containerd release the tests run against, checks it against
 # its hash, and takes containerd and its shim out of it. A run beside
 # another in the same checkout meets whole files: the archive and the
@@ -356,7 +396,7 @@ docs-serve:
 release: netshim
     {{ zigbuild }} --release --locked -p pamir --target {{ host }}.{{ glibc }}
 
-# Build netshim as it ships, which is static, for its image.
+# Build netshim as it ships, statically linked, for its image.
 netshim:
     cargo build --release --locked -p pamir-netshim --target {{ musl }}
 
@@ -435,17 +475,18 @@ ci: tools-check lint build test deny proto containerd-schema units docs
 # The system tests: the tests against the real software Pamir meets. They
 # need more than `just tools` installs. They hold the manifest reader to
 # containerd's own code, run the client's tests against a real containerd,
-# run the netwall's tests against the kernel, `nft`, and `ip`, and run the
-# services under the user's systemd. They need Go, the network on a first
-# run, and what `docs/reference/internals/containerd.md` lists for a real
-# containerd. Go's
+# run the netwall's tests against the kernel, `nft`, and `ip`, run the
+# services under the user's systemd, and run netshim's tests under the kernel
+# and gVisor. They need Go, the network on a first run, and what
+# `docs/reference/internals/containerd.md` lists for a real containerd. Go's
 # reader also follows the defaults a program's `go.mod` sets for `GODEBUG`,
 # and the experiments it was built with, as they pick Go's JSON decoder.
 # Before the tests, the recipe checks that containerd's code here reads as
 # the release does on both, and with the same `image-spec` and `go-digest`.
 #
-# Run the system tests, against containerd, the kernel, `nft`, `ip`, and systemd.
-test-system: containerd-release && containerd-answers test-containerd test-netwall test-services
+# Run the system tests, against containerd, the kernel, `nft`, `ip`, systemd, and gVisor.
+test-system: containerd-release && containerd-answers test-containerd test-netwall test-services \
+    test-netshim
     [[ "$(GOTOOLCHAIN=local go version "{{ containerd_kept }}/bin/containerd")" \
         == *": {{ go_version }}" ]] \
         || { echo "containerd {{ containerd_version }} is not built with {{ go_version }}:" \

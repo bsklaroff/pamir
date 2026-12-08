@@ -1,5 +1,5 @@
 [package]
-name = "pamir-wire-format"
+name = "pamir-identifiers"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

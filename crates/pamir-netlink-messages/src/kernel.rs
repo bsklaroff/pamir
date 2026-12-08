@@ -129,6 +129,8 @@ pub const RTN_PROHIBIT: u8 = 8;
 pub const RTN_THROW: u8 = 9;
 /// A route's scope: anywhere.
 pub const RT_SCOPE_UNIVERSE: u8 = 0;
+/// A route's scope: the device's own link, for a route with no gateway.
+pub const RT_SCOPE_LINK: u8 = 253;
 /// A route added by an administrator. The kernel does not interpret the
 /// number.
 pub const RTPROT_STATIC: u8 = 4;

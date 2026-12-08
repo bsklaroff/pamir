@@ -1,6 +1,7 @@
 use std::{error::Error, fmt::Write, net::Ipv4Addr, str};
 
 use insta::assert_snapshot;
+use pamir_identifiers::{Namespace, PodName};
 use pamir_state_files::{
     Caller, Manager, Run, RunNumber,
     relay::{
@@ -8,7 +9,6 @@ use pamir_state_files::{
         Upstream,
     },
 };
-use pamir_wire_format::name::{Namespace, PodName};
 use serde_json::json;
 
 use crate::{changed, cut_at_every_length, each_field_added_and_removed, labels};

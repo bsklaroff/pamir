@@ -1,8 +1,8 @@
 use std::{error::Error, fmt::Write};
 
 use insta::assert_snapshot;
+use pamir_identifiers::Namespace;
 use pamir_netwall::{Block, BlockNumber, Blocks, PairNumber, Range};
-use pamir_wire_format::name::Namespace;
 
 /// A namespace's pods fill its oldest block first, and the namespace takes the
 /// next free block when every block it holds is full. Another namespace takes a

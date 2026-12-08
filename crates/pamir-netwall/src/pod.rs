@@ -11,12 +11,12 @@ use std::{
     os::fd::{AsRawFd, BorrowedFd},
 };
 
+use pamir_identifiers::{Namespace, PodName};
 use pamir_netlink_messages::{
     Message, ReadError,
     conntrack::{Record, delete_record, list_records},
     route::{Link, NewRoute, delete_link, get_link, new_address, new_route, new_veth, set_up},
 };
-use pamir_wire_format::name::{Namespace, PodName};
 use rustix::io::Errno;
 use sha2::{Digest, Sha256};
 

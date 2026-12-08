@@ -1,0 +1,11 @@
+# iptables-legacy-restore 1.8.11, given these rules in a network namespace
+# of its own, sent the block in iptables-legacy-restore.bin with
+# IPT_SO_SET_REPLACE.
+*nat
+:PREROUTING ACCEPT [0:0]
+:INPUT ACCEPT [0:0]
+:OUTPUT ACCEPT [0:0]
+:POSTROUTING ACCEPT [0:0]
+-A OUTPUT -p tcp ! -d 127.0.0.0/8 -j REDIRECT --to-ports 10301
+-A OUTPUT -p udp ! -d 127.0.0.0/8 --dport 53 -j REDIRECT --to-ports 10302
+COMMIT

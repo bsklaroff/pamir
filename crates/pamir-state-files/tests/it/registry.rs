@@ -1,8 +1,8 @@
 use std::{error::Error, fmt::Write, path::PathBuf, str};
 
 use insta::assert_snapshot;
+use pamir_identifiers as name;
 use pamir_state_files::registry::{Key, Limits, Machine, MachineParts, Namespace};
-use pamir_wire_format::name;
 use serde_json::{Value, json};
 
 use crate::{changed, cut_at_every_length, each_field_added_and_removed};

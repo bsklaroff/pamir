@@ -9,3 +9,18 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+libc.workspace = true
+pamir-identifiers.workspace = true
+pamir-netlink-messages.workspace = true
+pamir-wire-protocol.workspace = true
+rustix = { workspace = true, features = ["fs", "net", "process"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "signal", "sync", "time"] }
+
+[dev-dependencies]
+insta = { workspace = true, features = ["filters"] }
+insta-cmd.workspace = true
+rustix = { workspace = true, features = ["event", "fs", "net", "process", "thread"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "test-util"] }

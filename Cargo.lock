@@ -792,8 +792,8 @@ dependencies = [
  "hyper-util",
  "insta",
  "pamir-containerd-fake",
+ "pamir-identifiers",
  "pamir-image-store",
- "pamir-wire-format",
  "prost",
  "prost-types",
  "protox",
@@ -842,11 +842,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "pamir-identifiers"
+version = "0.0.0"
+dependencies = [
+ "insta",
+]
+
+[[package]]
 name = "pamir-image-store"
 version = "0.0.0"
 dependencies = [
  "insta",
- "pamir-wire-format",
+ "pamir-identifiers",
  "rustix",
  "serde",
  "serde_json",
@@ -864,14 +871,25 @@ dependencies = [
 [[package]]
 name = "pamir-netshim"
 version = "0.0.0"
+dependencies = [
+ "insta",
+ "insta-cmd",
+ "libc",
+ "pamir-identifiers",
+ "pamir-netlink-messages",
+ "pamir-wire-protocol",
+ "rustix",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "pamir-netwall"
 version = "0.0.0"
 dependencies = [
  "insta",
+ "pamir-identifiers",
  "pamir-netlink-messages",
- "pamir-wire-format",
  "rustix",
  "serde_json",
  "sha2",
@@ -911,17 +929,20 @@ name = "pamir-state-files"
 version = "0.0.0"
 dependencies = [
  "insta",
- "pamir-wire-format",
+ "pamir-identifiers",
  "serde",
  "serde_json",
  "sha2",
 ]
 
 [[package]]
-name = "pamir-wire-format"
+name = "pamir-wire-protocol"
 version = "0.0.0"
 dependencies = [
  "insta",
+ "pamir-identifiers",
+ "rustix",
+ "tokio",
 ]
 
 [[package]]

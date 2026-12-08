@@ -1,11 +1,12 @@
-//! The frames netshim and the relay exchange. Each frame is four bytes of
-//! framing (a version, a kind, and the length of the fields) followed by that
+//! The frames netshim and the relay exchange. Each frame is a four-byte
+//! header (a version, a kind, and the length of the fields) followed by that
 //! kind's fields.
 //!
-//! A frame is read in two reads, the framing and then the fields, so a reader
+//! A frame is read in two reads, the header and then the fields, so a reader
 //! never takes a byte past it. The two reads fail differently. A reader that
-//! cannot read the framing has lost its place in the stream. A reader that
-//! cannot read a field has not. See `docs/reference/internals/wire-format.md`.
+//! cannot read the header has lost its place in the stream. A reader that
+//! cannot read a field has not. See
+//! `docs/reference/internals/wire-protocol.md`.
 
 use std::{
     error::Error,
@@ -15,15 +16,14 @@ use std::{
     ops::RangeInclusive,
 };
 
-use crate::{
-    name::{Hostname, HostnameError, NameError, PodName, SocketName},
-    two_bytes, write_name,
-};
+use pamir_identifiers::{Hostname, HostnameError, NameError, PodName, SocketName};
 
-/// The bytes of framing ahead of a frame's fields.
+use crate::{two_bytes, write_name};
+
+/// The bytes of a frame's header, ahead of its fields.
 pub const HEADER_LENGTH: usize = 4;
 
-/// The most bytes a frame has, its framing with its fields.
+/// The most bytes a frame has, its header with its fields.
 pub const MAXIMUM_LENGTH: usize =
     HEADER_LENGTH + EGRESS_PROXY_LENGTH + 1 + Hostname::MAXIMUM_LENGTH;
 
@@ -268,10 +268,10 @@ impl Kind {
     }
 }
 
-/// An error reading a frame's framing. The reader no longer knows where the
+/// An error reading a frame's header. The reader no longer knows where the
 /// next frame begins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FramingError {
+pub enum HeaderError {
     /// This crate does not speak the version.
     Version { number: u8 },
     /// The version has no such kind.
@@ -282,7 +282,7 @@ pub enum FramingError {
     Length { number: u8, length: u16 },
 }
 
-impl Display for FramingError {
+impl Display for HeaderError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Version { number } => {
@@ -302,9 +302,9 @@ impl Display for FramingError {
     }
 }
 
-impl Error for FramingError {}
+impl Error for HeaderError {}
 
-/// An error reading a frame's fields after its framing was read. The reader
+/// An error reading a frame's fields after its header was read. The reader
 /// still knows where the next frame begins, unless the error is
 /// [`FieldError::Length`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -329,7 +329,7 @@ impl Display for FieldError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Length => {
-                formatter.write_str("the bytes passed are not as many as the framing said")
+                formatter.write_str("the bytes passed are not as many as the header said")
             }
             Self::Short => formatter.write_str("the frame's fields are too short"),
             Self::Excess => formatter.write_str("the frame has bytes after its last field"),
@@ -343,7 +343,7 @@ impl Display for FieldError {
 
 impl Error for FieldError {}
 
-/// A frame's framing, read and checked against one group of kinds.
+/// A frame's header, read and checked against one group of kinds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Header<GroupKind> {
     version: Version,
@@ -360,13 +360,13 @@ impl<GroupKind: Copy> Header<GroupKind> {
         self.kind
     }
 
-    /// The number of bytes of fields that follow the framing.
+    /// The number of bytes of fields that follow the header.
     pub fn length(&self) -> usize {
         self.length
     }
 
     /// Starts reading the fields, after checking that the caller passed as many
-    /// bytes as the framing said.
+    /// bytes as the header said.
     pub(crate) fn begin<'fields>(
         &self,
         fields: &'fields [u8],
@@ -379,19 +379,19 @@ impl<GroupKind: Copy> Header<GroupKind> {
     }
 }
 
-/// Reads a frame's framing. `select` picks out the kinds of the group being
+/// Reads a frame's header. `select` picks out the kinds of the group being
 /// read.
 pub(crate) fn header<GroupKind>(
     bytes: [u8; HEADER_LENGTH],
     select: fn(Kind) -> Option<GroupKind>,
-) -> Result<Header<GroupKind>, FramingError> {
+) -> Result<Header<GroupKind>, HeaderError> {
     let [version, number, high, low] = bytes;
-    let version = Version::from_number(version).ok_or(FramingError::Version { number: version })?;
-    let kind = Kind::from_number(version, number).ok_or(FramingError::Kind { number })?;
-    let group_kind = select(kind).ok_or(FramingError::Misplaced { number })?;
+    let version = Version::from_number(version).ok_or(HeaderError::Version { number: version })?;
+    let kind = Kind::from_number(version, number).ok_or(HeaderError::Kind { number })?;
+    let group_kind = select(kind).ok_or(HeaderError::Misplaced { number })?;
     let length = u16::from_be_bytes([high, low]);
     if !kind.lengths(version).contains(&usize::from(length)) {
-        return Err(FramingError::Length { number, length });
+        return Err(HeaderError::Length { number, length });
     }
     Ok(Header {
         version,
@@ -522,8 +522,8 @@ pub enum NetshimOpen {
 }
 
 impl NetshimOpen {
-    /// Reads the framing of netshim's opening frame.
-    pub fn header(bytes: [u8; HEADER_LENGTH]) -> Result<Header<NetshimOpenKind>, FramingError> {
+    /// Reads the header of netshim's opening frame.
+    pub fn header(bytes: [u8; HEADER_LENGTH]) -> Result<Header<NetshimOpenKind>, HeaderError> {
         header(bytes, Kind::netshim_open)
     }
 
@@ -591,8 +591,8 @@ pub enum RelayOpen {
 }
 
 impl RelayOpen {
-    /// Reads the framing of the relay's opening frame.
-    pub fn header(bytes: [u8; HEADER_LENGTH]) -> Result<Header<RelayOpenKind>, FramingError> {
+    /// Reads the header of the relay's opening frame.
+    pub fn header(bytes: [u8; HEADER_LENGTH]) -> Result<Header<RelayOpenKind>, HeaderError> {
         header(bytes, Kind::relay_open)
     }
 
@@ -649,8 +649,8 @@ pub enum RelayControl {
 }
 
 impl RelayControl {
-    /// Reads the framing of a control message from the relay.
-    pub fn header(bytes: [u8; HEADER_LENGTH]) -> Result<Header<RelayControlKind>, FramingError> {
+    /// Reads the header of a control message from the relay.
+    pub fn header(bytes: [u8; HEADER_LENGTH]) -> Result<Header<RelayControlKind>, HeaderError> {
         header(bytes, Kind::relay_control)
     }
 
@@ -718,8 +718,8 @@ pub enum NetshimControl {
 }
 
 impl NetshimControl {
-    /// Reads the framing of a control message from netshim.
-    pub fn header(bytes: [u8; HEADER_LENGTH]) -> Result<Header<NetshimControlKind>, FramingError> {
+    /// Reads the header of a control message from netshim.
+    pub fn header(bytes: [u8; HEADER_LENGTH]) -> Result<Header<NetshimControlKind>, HeaderError> {
         header(bytes, Kind::netshim_control)
     }
 

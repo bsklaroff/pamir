@@ -12,7 +12,7 @@ workspace = true
 
 [dependencies]
 pamir-netlink-messages.workspace = true
-pamir-wire-format.workspace = true
+pamir-identifiers.workspace = true
 rustix = { workspace = true, features = ["fs", "mount", "net", "thread"] }
 sha2.workspace = true
 

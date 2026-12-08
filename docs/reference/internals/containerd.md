@@ -26,7 +26,7 @@ module `api`. For each of containerd's services that gives:
 ## The `Containerd` client
 
 `Containerd`, defined in `crates/pamir-containerd/src/client.rs`, is the client Pamir's programs
-call containerd through. `pamird` and the registry each make one with `Containerd::new`, from
+call containerd through. pamird and the registry each make one with `Containerd::new`, from
 containerd's socket, and keep it for their whole life.
 
 containerd reads an API call's namespace and lease from headers. A program never sets them itself:

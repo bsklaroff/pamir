@@ -1,8 +1,8 @@
 use std::{error::Error, fmt::Write, net::Ipv4Addr};
 
 use insta::assert_snapshot;
-use pamir_wire_format::frame::{
-    self, FramingError, NetshimControl, NetshimOpen, RelayControl, RelayOpen, Version,
+use pamir_wire_protocol::frame::{
+    self, HeaderError, NetshimControl, NetshimOpen, RelayControl, RelayOpen, Version,
 };
 
 use crate::hex;
@@ -23,10 +23,10 @@ fn what_netshim_opens_a_connection_with() -> Result<(), Box<dyn Error>> {
     01 01 00 12 f0 00 00 07 01 bb 0b 65 78 61 6d 70
     6c 65 2e 63 6f 6d
     ");
-    let (framing, fields) = bytes
+    let (header_bytes, fields) = bytes
         .split_first_chunk()
-        .ok_or("a frame begins with its framing")?;
-    assert_eq!(NetshimOpen::header(*framing)?.fields(fields)?, named);
+        .ok_or("a frame begins with its header")?;
+    assert_eq!(NetshimOpen::header(*header_bytes)?.fields(fields)?, named);
 
     let unnamed = NetshimOpen::EgressProxy {
         address: Ipv4Addr::new(93, 184, 216, 34),
@@ -36,10 +36,10 @@ fn what_netshim_opens_a_connection_with() -> Result<(), Box<dyn Error>> {
     let mut bytes = Vec::new();
     unnamed.write(Version::One, &mut bytes);
     assert_snapshot!(hex(&bytes), @"01 01 00 07 5d b8 d8 22 00 16 00");
-    let (framing, fields) = bytes
+    let (header_bytes, fields) = bytes
         .split_first_chunk()
-        .ok_or("a frame begins with its framing")?;
-    assert_eq!(NetshimOpen::header(*framing)?.fields(fields)?, unnamed);
+        .ok_or("a frame begins with its header")?;
+    assert_eq!(NetshimOpen::header(*header_bytes)?.fields(fields)?, unnamed);
 
     let file = NetshimOpen::Upstream {
         upstream: "public".parse()?,
@@ -48,10 +48,10 @@ fn what_netshim_opens_a_connection_with() -> Result<(), Box<dyn Error>> {
     let mut bytes = Vec::new();
     file.write(Version::One, &mut bytes);
     assert_snapshot!(hex(&bytes), @"01 02 00 08 06 70 75 62 6c 69 63 00");
-    let (framing, fields) = bytes
+    let (header_bytes, fields) = bytes
         .split_first_chunk()
-        .ok_or("a frame begins with its framing")?;
-    assert_eq!(NetshimOpen::header(*framing)?.fields(fields)?, file);
+        .ok_or("a frame begins with its header")?;
+    assert_eq!(NetshimOpen::header(*header_bytes)?.fields(fields)?, file);
 
     let directory = NetshimOpen::Upstream {
         upstream: "stream".parse()?,
@@ -60,10 +60,13 @@ fn what_netshim_opens_a_connection_with() -> Result<(), Box<dyn Error>> {
     let mut bytes = Vec::new();
     directory.write(Version::One, &mut bytes);
     assert_snapshot!(hex(&bytes), @"01 02 00 0c 06 73 74 72 65 61 6d 04 77 73 2d 33");
-    let (framing, fields) = bytes
+    let (header_bytes, fields) = bytes
         .split_first_chunk()
-        .ok_or("a frame begins with its framing")?;
-    assert_eq!(NetshimOpen::header(*framing)?.fields(fields)?, directory);
+        .ok_or("a frame begins with its header")?;
+    assert_eq!(
+        NetshimOpen::header(*header_bytes)?.fields(fields)?,
+        directory
+    );
     Ok(())
 }
 
@@ -76,19 +79,19 @@ fn what_the_relay_opens_a_connection_with() -> Result<(), Box<dyn Error>> {
     let mut bytes = Vec::new();
     listener.write(Version::One, &mut bytes);
     assert_snapshot!(hex(&bytes), @"01 10 00 07 06 73 74 72 65 61 6d");
-    let (framing, fields) = bytes
+    let (header_bytes, fields) = bytes
         .split_first_chunk()
-        .ok_or("a frame begins with its framing")?;
-    assert_eq!(RelayOpen::header(*framing)?.fields(fields)?, listener);
+        .ok_or("a frame begins with its header")?;
+    assert_eq!(RelayOpen::header(*header_bytes)?.fields(fields)?, listener);
 
     let mut bytes = Vec::new();
     RelayOpen::Control.write(Version::One, &mut bytes);
     assert_snapshot!(hex(&bytes), @"01 11 00 00");
-    let (framing, fields) = bytes
+    let (header_bytes, fields) = bytes
         .split_first_chunk()
-        .ok_or("a frame begins with its framing")?;
+        .ok_or("a frame begins with its header")?;
     assert_eq!(
-        RelayOpen::header(*framing)?.fields(fields)?,
+        RelayOpen::header(*header_bytes)?.fields(fields)?,
         RelayOpen::Control
     );
     Ok(())
@@ -125,10 +128,10 @@ fn the_messages_of_a_control_connection() -> Result<(), Box<dyn Error>> {
     ");
     let mut rest = bytes.as_slice();
     for message in &from_the_relay {
-        let (framing, after) = rest
+        let (header_bytes, after) = rest
             .split_first_chunk()
-            .ok_or("a frame begins with its framing")?;
-        let header = RelayControl::header(*framing)?;
+            .ok_or("a frame begins with its header")?;
+        let header = RelayControl::header(*header_bytes)?;
         let (fields, after) = after.split_at(header.length());
         assert_eq!(&header.fields(fields)?, message);
         rest = after;
@@ -158,10 +161,10 @@ fn the_messages_of_a_control_connection() -> Result<(), Box<dyn Error>> {
     ");
     let mut rest = bytes.as_slice();
     for message in &from_netshim {
-        let (framing, after) = rest
+        let (header_bytes, after) = rest
             .split_first_chunk()
-            .ok_or("a frame begins with its framing")?;
-        let header = NetshimControl::header(*framing)?;
+            .ok_or("a frame begins with its header")?;
+        let header = NetshimControl::header(*header_bytes)?;
         let (fields, after) = after.split_at(header.length());
         assert_eq!(&header.fields(fields)?, message);
         rest = after;
@@ -196,7 +199,7 @@ enum Sender {
     NetshimOnControl,
 }
 
-fn framing(reader: Sender, bytes: [u8; frame::HEADER_LENGTH]) -> Result<usize, FramingError> {
+fn header_length(reader: Sender, bytes: [u8; frame::HEADER_LENGTH]) -> Result<usize, HeaderError> {
     match reader {
         Sender::NetshimOpening => NetshimOpen::header(bytes).map(|header| header.length()),
         Sender::RelayOpening => RelayOpen::header(bytes).map(|header| header.length()),
@@ -209,7 +212,7 @@ fn framing(reader: Sender, bytes: [u8; frame::HEADER_LENGTH]) -> Result<usize, F
 /// nothing else. An untrusted pod controls these bytes, so nothing else may
 /// pass as a frame.
 #[test]
-fn framing_is_read_exactly_where_the_format_has_it() {
+fn headers_are_read_exactly_where_the_format_has_them() {
     // The relay sizes its buffer for a frame from this constant.
     let longest = KINDS.iter().map(|(.., greatest)| *greatest).max();
     assert_eq!(
@@ -227,27 +230,27 @@ fn framing_is_read_exactly_where_the_format_has_it() {
                 let length = u16::try_from(length).unwrap_or(u16::MAX);
                 let [high, low] = length.to_be_bytes();
                 let expected = if sender != reader {
-                    Err(FramingError::Misplaced { number })
+                    Err(HeaderError::Misplaced { number })
                 } else if (least..=greatest).contains(&usize::from(length)) {
                     Ok(usize::from(length))
                 } else {
-                    Err(FramingError::Length { number, length })
+                    Err(HeaderError::Length { number, length })
                 };
                 assert_eq!(
-                    framing(reader, [1, number, high, low]),
+                    header_length(reader, [1, number, high, low]),
                     expected,
                     "{reader:?} reading kind {number:#04x}, length {length}"
                 );
             }
         }
         for (bytes, expected) in [
-            ([0, 0x01, 0, 7], FramingError::Version { number: 0 }),
-            ([2, 0x01, 0, 7], FramingError::Version { number: 2 }),
-            ([1, 0x7f, 0, 0], FramingError::Kind { number: 0x7f }),
-            ([1, 0x4f, 0, 0], FramingError::Misplaced { number: 0x4f }),
+            ([0, 0x01, 0, 7], HeaderError::Version { number: 0 }),
+            ([2, 0x01, 0, 7], HeaderError::Version { number: 2 }),
+            ([1, 0x7f, 0, 0], HeaderError::Kind { number: 0x7f }),
+            ([1, 0x4f, 0, 0], HeaderError::Misplaced { number: 0x4f }),
         ] {
             assert_eq!(
-                framing(reader, bytes),
+                header_length(reader, bytes),
                 Err(expected),
                 "{reader:?} reading {bytes:?}"
             );
@@ -255,14 +258,14 @@ fn framing_is_read_exactly_where_the_format_has_it() {
     }
 }
 
-/// Frames whose framing is good and whose fields are not. Each must be refused
-/// as a field error, not a framing error, because that is what lets a control
+/// Frames whose header is good and whose fields are not. Each must be refused
+/// as a field error, not a header error, because that is what lets a control
 /// connection carry on to its next message. A caller that passes the wrong
 /// number of bytes gets an error of its own, since it cannot carry on.
 #[test]
 fn fields_that_do_not_read() -> Result<(), Box<dyn Error>> {
     let mut outcomes = String::new();
-    for (what, framing, fields) in [
+    for (what, header_bytes, fields) in [
         (
             "a name that runs past the frame",
             [1, 0x10, 0, 3],
@@ -276,12 +279,12 @@ fn fields_that_do_not_read() -> Result<(), Box<dyn Error>> {
         ),
         ("a reserved name", [1, 0x10, 0, 8], b"\x07ingress"),
         (
-            "fewer bytes than the framing said",
+            "fewer bytes than the header said",
             [1, 0x10, 0, 7],
             b"\x06strea",
         ),
         (
-            "more bytes than the framing said",
+            "more bytes than the header said",
             [1, 0x10, 0, 7],
             b"\x06streams",
         ),
@@ -289,10 +292,10 @@ fn fields_that_do_not_read() -> Result<(), Box<dyn Error>> {
         writeln!(
             outcomes,
             "{what}: {:?}",
-            RelayOpen::header(framing)?.fields(fields)
+            RelayOpen::header(header_bytes)?.fields(fields)
         )?;
     }
-    for (what, framing, fields) in [
+    for (what, header_bytes, fields) in [
         (
             "a port of 0",
             [1, 0x01, 0, 7],
@@ -317,7 +320,7 @@ fn fields_that_do_not_read() -> Result<(), Box<dyn Error>> {
         writeln!(
             outcomes,
             "{what}: {:?}",
-            NetshimOpen::header(framing)?.fields(fields)
+            NetshimOpen::header(header_bytes)?.fields(fields)
         )?;
     }
     writeln!(
@@ -335,8 +338,8 @@ fn fields_that_do_not_read() -> Result<(), Box<dyn Error>> {
     bytes after the last field: Err(Excess)
     a name that leads out of its directory: Err(Name(Invalid { maximum: 29 }))
     a reserved name: Err(Name(Reserved))
-    fewer bytes than the framing said: Err(Length)
-    more bytes than the framing said: Err(Length)
+    fewer bytes than the header said: Err(Length)
+    more bytes than the header said: Err(Length)
     a port of 0: Err(Zero)
     a looked-up name with a capital: Err(Hostname(HostnameError))
     a byte after a dialed connection's fields: Err(Excess)

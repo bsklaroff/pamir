@@ -10,7 +10,7 @@ use std::{
     str::FromStr,
 };
 
-use pamir_wire_format::name::{NameError, Namespace, PodName};
+use pamir_identifiers::{NameError, Namespace, PodName};
 
 /// The ending every file's name has.
 const ENDING: &str = ".json";

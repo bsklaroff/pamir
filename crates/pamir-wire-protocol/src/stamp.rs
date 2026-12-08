@@ -4,7 +4,7 @@
 //! A stamp is a PROXY protocol v2 header, so a stock proxy can read it. Pamir's
 //! custom fields carry what the standard's fields cannot. The relay never reads
 //! a stamp. Pamir's own programs that receive delivered connections use the
-//! reader here. See `docs/reference/internals/wire-format.md`.
+//! reader here. See `docs/reference/internals/wire-protocol.md`.
 
 use std::{
     error::Error,
@@ -13,10 +13,9 @@ use std::{
     num::NonZeroU16,
 };
 
-use crate::{
-    name::{Hostname, PodName},
-    two_bytes,
-};
+use pamir_identifiers::{Hostname, PodName};
+
+use crate::two_bytes;
 
 /// The address and port a stamp carries when there is no real one. A stock
 /// proxy closes a connection whose header has no address or a zero address.

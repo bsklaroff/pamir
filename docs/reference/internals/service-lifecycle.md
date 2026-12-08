@@ -1,6 +1,6 @@
 # Service lifecycle
 
-`pamird`, the relay, and the registry each run as a systemd service. The `pamir-service-lifecycle`
+pamird, the relay, and the registry each run as a systemd service. The `pamir-service-lifecycle`
 crate holds what they have in common as services: the event loop, job threads, locked memory,
 systemd's readiness and watchdog, signals, logging, and the watching and reading of a directory of
 state files.
@@ -42,8 +42,8 @@ A service runs work that would make the loop wait, such as a database's commits,
 | `Jobs` as an iterator | each job in turn, waiting for the next, until `run` has ended the thread and no job is left |
 | `Jobs::waiting` | the next job already in the queue, or none, without waiting for one |
 
-`pamird`'s database thread is to use `Jobs::waiting` for group commit: it takes a job, drains the
-rest of the queue, and commits them all with one sync.
+pamird's database thread is to use `Jobs::waiting` for group commit: it takes a job, drains the rest
+of the queue, and commits them all with one sync.
 
 Under the [lock on memory](#locked-memory) a thread's whole stack is resident from its start, so
 each thread has 256 KiB, where Rust's default is 2 MiB. What a thread allocates and frees also
@@ -79,7 +79,7 @@ them. The units are in `systemd/`, and [install](../installer.md) writes them.
 | `Restart=always` | systemd restarts a service no matter what ended it, including the watchdog |
 | `TimeoutStopSec=10` | systemd sends `SIGKILL` to a service that has not exited 10 seconds after `SIGTERM` |
 | `LimitMEMLOCK=infinity` | the service locks all of its memory |
-| `Environment=MALLOC_ARENA_MAX=` | the most malloc arenas glibc makes for the service: one for the event loop and one for each job thread, so three for `pamird`, two for the relay, and one for the registry |
+| `Environment=MALLOC_ARENA_MAX=` | the most malloc arenas glibc makes for the service: one for the event loop and one for each job thread, so three for pamird, two for the relay, and one for the registry |
 
 ### Environment variables
 
@@ -109,7 +109,7 @@ A service sends systemd three words, each a datagram of text on the socket `NOTI
 
 `READY=1` tells systemd that the service has started. Until then, systemd holds back every unit
 ordered after it with `After=`: the relay's and the registry's units name `pamird.service`, so they
-start once `pamird` has finished its start and sent `READY=1`.
+start once pamird has finished its start and sent `READY=1`.
 
 Only the event loop sends `WATCHDOG=1`. A loop that hangs sends nothing, and systemd restarts the
 service. A job thread is not under the watchdog, since the event loop goes on while a thread waits

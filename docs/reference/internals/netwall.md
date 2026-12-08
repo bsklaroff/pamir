@@ -20,18 +20,17 @@ namespace, keeps pods away from the host's own services and off devices that are
 Two crates hold the netwall's code:
 
 - `pamir-netwall`: the netwall's settings, tables, and namespace, the netlink socket and the
-  readings of the host, the reconcilers of the host and the tables, and install's checks;
-  `pamir install` and `pamird` both depend on it.
+  readings of the host, the reconcilers of the host and the tables, and install's checks; `pamir
+  install` and pamird both depend on it.
 - `pamir-netlink-messages`: netlink requests and answers, built and read as bytes.
 
-As in Pamir's other crates, the decisions are plain functions that make no system call. For
-example, `pamird` reads the host itself and passes the reading to `pamir-netwall`'s host
-reconciler, a function that answers with actions, such as applying a table, for `pamird` to carry
-out.
+As in Pamir's other crates, the decisions are plain functions that make no system call. For example,
+pamird reads the host itself and passes the reading to `pamir-netwall`'s host reconciler, a function
+that answers with actions, such as applying a table, for pamird to carry out.
 
 ## The nftables tables
 
-`NetwallTable::render` and `HostTable::render` render each table whole, as text. `pamird` applies a
+`NetwallTable::render` and `HostTable::render` render each table whole, as text. pamird applies a
 table by having `nft -f` load that text, and the code calls each such application a load.
 
 ### The netwall's table
@@ -96,7 +95,7 @@ A pod's packet meets the netwall's rules in this order:
 | a pod reaches a service of the host's own only where `opened` names it | a service that listens on any of the host's addresses would otherwise answer every pod |
 | a pod's packet that leaves by any device but `pamir0` is masqueraded | the pods' addresses are private, so replies come back to the host |
 | a pod's packet that would leave by a device that is not an uplink is dropped, unless `opened` names it | pods go where the host's uplinks go, and nowhere else |
-| where `pamird` turned IPv4's forwarding on, what the host forwards between its other networks is dropped | the host forwards between them no more than it did before |
+| where pamird turned IPv4's forwarding on, what the host forwards between its other networks is dropped | the host forwards between them no more than it did before |
 
 ??? example "The host's chains, as rendered for the default range"
 
@@ -175,8 +174,8 @@ later. The veth goes first, since records deleted while it stands come back as p
 
 ## Reconciling the host
 
-`pamird` listens on one netlink socket for changes to the host's devices, addresses, routes, and
-rules. An event only says that something changed, so `pamird` drains the queue, reads the whole host
+pamird listens on one netlink socket for changes to the host's devices, addresses, routes, and
+rules. An event only says that something changed, so pamird drains the queue, reads the whole host
 with four dumps, and passes the reading to `HostReconciler::read`. A whole reading also catches what
 the kernel changes with no event, such as the routes it removes when their device is set down.
 
@@ -192,8 +191,8 @@ the kernel changes with no event, such as the routes it removes when their devic
 | `ReportInsideRange` | a route inside the range takes some pods' replies |
 | `ReportUnusableUplinks` | a default route leaves by a device whose name Pamir does not take, such as `tun+0` |
 
-When `pamird` starts, the first call to `HostReconciler::read` always asks for both loads and
-reports the uplinks, since the reconciler has no earlier reading to compare with.
+When pamird starts, the first call to `HostReconciler::read` always asks for both loads and reports
+the uplinks, since the reconciler has no earlier reading to compare with.
 
 ### The pods' return route and rule
 
@@ -203,11 +202,11 @@ delivers each packet by the pod's veth.
 
 A host that sends its own traffic through a tailnet's exit node has rules that send nearly
 everything to the tailnet's table, from priority 5,210 for Tailscale. The host's replies to pods
-would then take the tunnel. So `pamird` adds one rule of its own, at priority 1,000, that looks the
-range up in the main table, where the pods' return route is: the equivalent of
-`ip rule add to 10.250.0.0/16 lookup main priority 1000 proto 147`. The rule covers only what is
-sent to the range, so a pod's own traffic still follows the host's rules. `pamird` adds the route
-and the rule at each start, and again whenever the reconciler finds either missing.
+would then take the tunnel. So pamird adds one rule of its own, at priority 1,000, that looks the
+range up in the main table, where the pods' return route is: the equivalent of `ip rule add to
+10.250.0.0/16 lookup main priority 1000 proto 147`. The rule covers only what is sent to the range,
+so a pod's own traffic still follows the host's rules. pamird adds the route and the rule at each
+start, and again whenever the reconciler finds either missing.
 
 The rule carries protocol number 147. Neither the kernel nor iproute2 assigns that number. The
 reconciler takes a rule to be the pods' return rule only where it carries 147 and does nothing but
@@ -216,21 +215,21 @@ that could be a lookalike that another program added.
 
 ## Reconciling the tables
 
-`TableReconciler` decides when `pamird` must apply a table again because another program changed
-it. `pamird` never lists a table to check it, since another change could slip in between applying
-and listing. It follows the ruleset's generation instead: a counter that the kernel raises by one
-with each committed nftables transaction, by any program, on any table. `pamird` hears each
-transaction's event, which carries its generation, its process, and the tables it named.
+`TableReconciler` decides when pamird must apply a table again because another program changed it.
+pamird never lists a table to check it, since another change could slip in between applying and
+listing. It follows the ruleset's generation instead: a counter that the kernel raises by one with
+each committed nftables transaction, by any program, on any table. pamird hears each transaction's
+event, which carries its generation, its process, and the tables it named.
 
-`pamird` reads the generation just before and just after it applies a table. The table then holds
-exactly what `pamird` applied in either of two cases:
+pamird reads the generation just before and just after it applies a table. The table then holds
+exactly what pamird applied in either of two cases:
 
-- The generation rose by exactly as many transactions as `pamird` committed, so nothing else ran in
+- The generation rose by exactly as many transactions as pamird committed, so nothing else ran in
   between.
-- Every event in between arrived, and only `pamird`'s own transactions named the table, so the
-  others changed other tables.
+- Every event in between arrived, and only pamird's own transactions named the table, so the others
+  changed other tables.
 
-Otherwise, another program may have changed the table meanwhile, and `pamird` applies it again. It
+Otherwise, another program may have changed the table meanwhile, and pamird applies it again. It
 also applies the table again when a later transaction by another program names the table, or when
 the socket loses events and the generation has moved.
 

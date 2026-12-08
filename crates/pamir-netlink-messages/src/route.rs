@@ -10,10 +10,10 @@ use crate::{
         FRA_SUPPRESS_PREFIXLEN, FRA_TABLE, IFA_ADDRESS, IFA_LOCAL, IFF_RUNNING, IFF_UP,
         IFLA_IFNAME, IFLA_INFO_DATA, IFLA_INFO_KIND, IFLA_LINK, IFLA_LINKINFO, IFLA_NET_NS_FD,
         NLM_F_ACK, NLM_F_CREATE, NLM_F_DUMP, NLM_F_EXCL, NLM_F_REPLACE, NLM_F_REQUEST,
-        RT_SCOPE_UNIVERSE, RT_TABLE_MAIN, RTA_DST, RTA_GATEWAY, RTA_MULTIPATH, RTA_OIF,
-        RTA_PREFSRC, RTA_TABLE, RTM_DELADDR, RTM_DELLINK, RTM_DELROUTE, RTM_DELRULE, RTM_F_CLONED,
-        RTM_GETADDR, RTM_GETLINK, RTM_GETROUTE, RTM_GETRULE, RTM_NEWADDR, RTM_NEWLINK,
-        RTM_NEWROUTE, RTM_NEWRULE, RTN_UNICAST, RTPROT_STATIC, VETH_INFO_PEER,
+        RT_SCOPE_LINK, RT_SCOPE_UNIVERSE, RT_TABLE_MAIN, RTA_DST, RTA_GATEWAY, RTA_MULTIPATH,
+        RTA_OIF, RTA_PREFSRC, RTA_TABLE, RTM_DELADDR, RTM_DELLINK, RTM_DELROUTE, RTM_DELRULE,
+        RTM_F_CLONED, RTM_GETADDR, RTM_GETLINK, RTM_GETROUTE, RTM_GETRULE, RTM_NEWADDR,
+        RTM_NEWLINK, RTM_NEWROUTE, RTM_NEWRULE, RTN_UNICAST, RTPROT_STATIC, VETH_INFO_PEER,
     },
     message::aligned,
 };
@@ -213,6 +213,44 @@ pub fn new_route(route: &NewRoute) -> Request {
 /// Removes `route` from the main table.
 pub fn delete_route(route: &NewRoute) -> Request {
     route.request(RTM_DELROUTE, NLM_F_REQUEST | NLM_F_ACK)
+}
+
+/// A route by its output device alone, with no gateway, such as a pod's
+/// default route through loopback, where netshim takes its connections.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DeviceRoute {
+    /// Where it leads. gVisor's release 20261005.0 refused a default route
+    /// with no destination, so the message names it even then.
+    pub destination: Ipv4Addr,
+    /// The destination's prefix length.
+    pub length: u8,
+    /// Its output device.
+    pub device: u32,
+    /// The source address it gives what is sent by it. The kernel needs one
+    /// on a default route through loopback, and gVisor refuses one there.
+    pub source: Option<Ipv4Addr>,
+}
+
+/// Adds `route` to the main table, or replaces the route whose place it
+/// would take.
+pub fn new_device_route(route: &DeviceRoute) -> Request {
+    let mut request = Request::new(
+        RTM_NEWROUTE,
+        NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE | NLM_F_REPLACE,
+        &route_header(
+            route.length,
+            RT_TABLE_MAIN,
+            RTPROT_STATIC,
+            RT_SCOPE_LINK,
+            RTN_UNICAST,
+        ),
+    );
+    request.attribute(RTA_DST, &route.destination.octets());
+    request.attribute_u32(RTA_OIF, route.device);
+    if let Some(source) = route.source {
+        request.attribute(RTA_PREFSRC, &source.octets());
+    }
+    request
 }
 
 /// Asks for every IPv4 rule.

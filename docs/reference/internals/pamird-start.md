@@ -1,8 +1,8 @@
 # pamird's start
 
-systemd starts `pamird` at boot, and again after a crash or an upgrade. Each start runs the same
+systemd starts pamird at boot, and again after a crash or an upgrade. Each start runs the same
 steps, and each step finds what an earlier start left and corrects it, so a second start in a row
-changes nothing. The relay's and the registry's units start after `pamird`'s unit.
+changes nothing. The relay's and the registry's units start after pamird's unit.
 
 ## The steps
 
@@ -11,7 +11,7 @@ changes nothing. The relay's and the registry's units start after `pamird`'s uni
 3. Make the [netwall's namespace](#the-netwalls-namespace), or find it and correct its loopback.
 4. Subscribe to the host's devices, addresses, routes, and rules, and then read them all.
 5. Apply the [netwall's nftables table](netwall.md#the-netwalls-table). Then make `pamir0` and `up`
-   where neither exists, and refuse to start where a `pamir0` is there that `pamird` did not make.
+   where neither exists, and refuse to start where a `pamir0` is there that pamird did not make.
    Address both, set both up, give the netwall its default route by `up`, and turn on the netwall's
    forwarding.
 6. Apply the [host's nftables table](netwall.md#the-hosts-table). Then turn on the host's
@@ -27,7 +27,7 @@ table is applied before the forwarding it guards is turned on, so no packet pass
 
 ## The runtime directories
 
-`/run` is emptied at every boot, and the relay is not root, so `pamird` makes the services' runtime
+`/run` is emptied at every boot, and the relay is not root, so pamird makes the services' runtime
 directories as the first act of each start.
 
 | Directory | Owner | Mode |
@@ -43,13 +43,13 @@ paths is refused. Nothing is removed, so a relay that is running keeps its files
 
 ## The netwall's namespace
 
-`pamird` makes the netwall's namespace at its first start after a boot, and pins it at
-`/run/pamir/netwall`, so the namespace outlives `pamird`. A later start finds the namespace at the
-pin and corrects its loopback: up, holding the resolver's address, and no other address outside
+pamird makes the netwall's namespace at its first start after a boot, and pins it at
+`/run/pamir/netwall`, so the namespace outlives pamird. A later start finds the namespace at the pin
+and corrects its loopback: up, holding the resolver's address, and no other address outside
 `127.0.0.0/8`. The pin is made last, so every pinned namespace has a correct loopback. A new
-namespace copies the IPv4 settings of the machine's own namespace, forwarding among them, so
-`pamird` makes the netwall's with forwarding, redirects, and source routes off, and with no IPv6,
-before anything is in it.
+namespace copies the IPv4 settings of the machine's own namespace, forwarding among them, so pamird
+makes the netwall's with forwarding, redirects, and source routes off, and with no IPv6, before
+anything is in it.
 
 ## IPv4 forwarding
 
@@ -59,7 +59,7 @@ Docker does. The netwall's namespace has a switch of its own, and step 5 turns i
 
 The switch covers the whole host. A host that had it off would now also pass on what a neighbor
 routes through it from one of its networks to another, such as a VPN or a second network card. So
-the first time `pamird` starts, it records whether forwarding was off. Where it was, the [host's
+the first time pamird starts, it records whether forwarding was off. Where it was, the [host's
 table](netwall.md#the-hosts-table) gets one more rule: it drops whatever the host would forward that
 neither came in by `pamir0` nor leaves by it. The host then forwards for its pods alone, as it
 forwarded for no one before. Where forwarding was already on, something on the host relies on it,

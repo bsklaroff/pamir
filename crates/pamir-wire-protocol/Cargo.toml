@@ -1,0 +1,20 @@
+[package]
+name = "pamir-wire-protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+pamir-identifiers.workspace = true
+rustix = { workspace = true, features = ["net", "pipe"] }
+tokio = { workspace = true, features = ["macros", "net", "rt", "time"] }
+
+[dev-dependencies]
+insta.workspace = true
+tokio = { workspace = true, features = ["io-util", "rt", "test-util"] }
