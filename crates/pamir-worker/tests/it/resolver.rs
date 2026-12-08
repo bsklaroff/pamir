@@ -1,5 +1,4 @@
 use std::{
-    cell::RefCell,
     error::Error,
     fs::metadata,
     io, mem,
@@ -11,7 +10,6 @@ use std::{
             net::{UnixListener, UnixStream},
         },
     },
-    rc::Rc,
     thread,
 };
 
@@ -20,22 +18,22 @@ use pamir_netwall::{ResolverSockets, receive_sockets};
 use pamir_worker::resolver::{bind_listener, serve};
 use rustix::net::sockopt::{socket_acceptconn, socket_type};
 use tempfile::tempdir;
-use tokio::task::{LocalSet, spawn_blocking, spawn_local};
+use tokio::{spawn, sync::oneshot};
+use tracing::subscriber::set_default;
+
+use crate::logged::Logged;
 
 /// The exchange on a unix socket in a temporary directory, with the test as
 /// the relay and a making function that binds two ordinary sockets. The
 /// version and two descriptors arrive, a datagram socket and then a
 /// listening one. A making that fails gives a closed connection and no
-/// descriptor, and its reason goes to the report. The socket is bound over
-/// the stale ones a pamird that stopped leaves, at its path and at the path
-/// it is bound under first.
+/// descriptor, and its reason is logged. The socket is bound over the stale
+/// ones a pamird that stopped leaves, at its path and at the path it is
+/// bound under first.
 #[tokio::test(flavor = "current_thread")]
 async fn hands_the_sockets_over() -> Result<(), Box<dyn Error>> {
-    LocalSet::new().run_until(exchange()).await
-}
-
-/// The exchange itself, run on a local set so the report may hold a cell.
-async fn exchange() -> Result<(), Box<dyn Error>> {
+    let logged = Logged::default();
+    let _subscriber = set_default(logged.subscriber());
     let directory = tempdir()?;
     let path = directory.path().join("resolver.sock");
     let group = metadata(directory.path())?.gid();
@@ -58,7 +56,8 @@ async fn exchange() -> Result<(), Box<dyn Error>> {
             Err(io::Error::other("the netwall is not there"))
         }
     };
-    let relay = thread::spawn(move || -> Result<String, String> {
+    let (answer, answered) = oneshot::channel();
+    thread::Builder::new().spawn(move || {
         let ask = || -> Result<String, String> {
             let connection = UnixStream::connect(&path).map_err(|error| error.to_string())?;
             match receive_sockets(connection.as_fd()) {
@@ -78,27 +77,26 @@ async fn exchange() -> Result<(), Box<dyn Error>> {
                 Err(error) => Ok(format!("refused: {error}")),
             }
         };
-        let bound = ask()?;
-        let failed = ask()?;
-        Ok(format!(
-            "the sockets bound: {bound}\nthe making failed: {failed}\n"
-        ))
-    });
-    let reports = Rc::new(RefCell::new(Vec::new()));
-    let reported = Rc::clone(&reports);
-    let served = spawn_local(serve(listener, make, move |error| {
-        reported.borrow_mut().push(error.to_string());
-    }));
-    let outcomes = spawn_blocking(move || relay.join())
-        .await?
-        .map_err(|_| "the relay's thread panicked")??;
+        let asked = (|| -> Result<String, String> {
+            let bound = ask()?;
+            let failed = ask()?;
+            Ok(format!(
+                "the sockets bound: {bound}\nthe making failed: {failed}\n"
+            ))
+        })();
+        let _ = answer.send(asked);
+    })?;
+    // The task runs on the test's thread, so the test's subscriber sees what
+    // it logs.
+    let served = spawn(serve(listener, make));
+    let outcomes = answered.await??;
     served.abort();
-    let reports = reports.borrow().join("\n");
-    assert_snapshot!(format!("mode {mode:o}\n{outcomes}reported: {reports}"), @"
+    assert_snapshot!(format!("mode {mode:o}\n{outcomes}logged:\n{}", logged.text()?), @"
     mode 660
     the sockets bound: version 1: first SocketType(2), listening false; second SocketType(1), listening true
     the making failed: refused: pamird closed the connection without the sockets
-    reported: the resolver's sockets could not be bound: the netwall is not there
+    logged:
+     WARN pamir_worker::resolver: the resolver's sockets could not be bound: the netwall is not there
     ");
     Ok(())
 }

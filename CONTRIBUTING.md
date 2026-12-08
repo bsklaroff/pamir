@@ -53,8 +53,8 @@ fn lists_its_commands() {
 
 ### System tests
 
-To run the system tests, against containerd's own code, a real containerd, and the kernel's
-networking:
+To run the system tests, against containerd's own code, a real containerd, the kernel's
+networking, and systemd:
 
 ```shell
 just test-system
@@ -63,7 +63,9 @@ just test-system
 The system tests are not part of `just ci` or `just test`. They need [Go](https://go.dev/dl/),
 `runc`, a static `busybox`, `rootlesskit`, an `nft` built with JSON support, `ip`, and a user
 session of systemd. The containerd tests refuse to run as root. The netwall's and the worker's
-system tests refuse to run outside a user namespace, such as the one `rootlesskit` makes.
+system tests refuse to run outside a user namespace, such as the one `rootlesskit` makes. The
+services' system tests run the registry as a unit of the user's systemd, and `just test-services`
+runs them alone.
 
 ## Formatting
 

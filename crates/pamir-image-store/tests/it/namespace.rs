@@ -81,10 +81,10 @@ fn only_a_labelled_containerd_namespace_is_taken_up() -> Result<(), Box<dyn Erro
     absent: Make
     {"pamir.dev/namespace": "web"}: Take
     {"example.com/owner": "web", "pamir.dev/namespace": "web"}: Take
-    {}: Refuse(Unlabelled)
-    {"example.com/owner": "web"}: Refuse(Unlabelled)
-    {"pamir.dev/namespace": "other"}: Refuse(LabelledFor("other"))
-    {"pamir.dev/namespace": ""}: Refuse(LabelledFor(""))
+    {}: Refuse(Unlabeled)
+    {"example.com/owner": "web"}: Refuse(Unlabeled)
+    {"pamir.dev/namespace": "other"}: Refuse(LabeledFor("other"))
+    {"pamir.dev/namespace": ""}: Refuse(LabeledFor(""))
     "#);
     Ok(())
 }

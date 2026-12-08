@@ -94,7 +94,7 @@ impl Socket {
         }
     }
 
-    /// Sends `request` and waits for its acknowledgement. The request asks
+    /// Sends `request` and waits for its acknowledgment. The request asks
     /// for one, whatever its own flags say, so the wait always ends.
     pub fn ask(&mut self, request: &Request) -> Result<(), NetlinkError> {
         let sequence = self.send(request, NLM_F_ACK)?;

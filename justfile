@@ -309,6 +309,15 @@ test-netwall:
     rootlesskit cargo nextest run --locked -p pamir-netwall -p pamir-worker --test system \
         --run-ignored only
 
+# Each of the services' system tests starts the built `pamir` as a transient
+# unit of the user's own systemd, which runs a `Type=notify` service with a
+# watchdog as the system's does. Nothing here needs root or a namespace of its
+# own.
+#
+# Run the services' system tests, under the user's systemd.
+test-services:
+    cargo nextest run --locked -p pamir --test system --run-ignored only
+
 # Fetches the containerd release the tests run against, checks it against
 # its hash, and takes containerd and its shim out of it. A run beside
 # another in the same checkout meets whole files: the archive and the
@@ -426,16 +435,17 @@ ci: tools-check lint build test deny proto containerd-schema units docs
 # The system tests: the tests against the real software Pamir meets. They
 # need more than `just tools` installs. They hold the manifest reader to
 # containerd's own code, run the client's tests against a real containerd,
-# and run the netwall's tests against the kernel, `nft`, and `ip`. They need
-# Go, the network on a first run, and what
-# `docs/reference/internals/containerd.md` lists for a real containerd. Go's
+# run the netwall's tests against the kernel, `nft`, and `ip`, and run the
+# services under the user's systemd. They need Go, the network on a first
+# run, and what `docs/reference/internals/containerd.md` lists for a real
+# containerd. Go's
 # reader also follows the defaults a program's `go.mod` sets for `GODEBUG`,
 # and the experiments it was built with, as they pick Go's JSON decoder.
 # Before the tests, the recipe checks that containerd's code here reads as
 # the release does on both, and with the same `image-spec` and `go-digest`.
 #
-# Run the system tests, against containerd, the kernel, `nft`, and `ip`.
-test-system: containerd-release && containerd-answers test-containerd test-netwall
+# Run the system tests, against containerd, the kernel, `nft`, `ip`, and systemd.
+test-system: containerd-release && containerd-answers test-containerd test-netwall test-services
     [[ "$(GOTOOLCHAIN=local go version "{{ containerd_kept }}/bin/containerd")" \
         == *": {{ go_version }}" ]] \
         || { echo "containerd {{ containerd_version }} is not built with {{ go_version }}:" \

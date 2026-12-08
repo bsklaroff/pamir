@@ -30,9 +30,12 @@ wildcards = "deny"
 allow-wildcard-paths = true
 
 # tokio is held to the features Pamir's programs are built on. Each program runs
-# one loop on one thread, so the list has no second runtime, no blocking file
-# calls, and no signal handling from tokio. A dependency that turns on a feature
-# outside the list fails this check.
+# one loop on one thread, so the list has no second runtime and no blocking file
+# calls. A dependency that turns on a feature outside the list fails this check.
+#
+# `signal` is there for `SIGTERM` and `SIGINT`, which `pamir-service-lifecycle`
+# turns into a service's request to stop. tokio installs a handler only for a
+# signal it is asked to wait for, so the feature brings in no other.
 #
 # `test-util` stops and moves tokio's clock, for tests of a deadline or a
 # wait. Only a crate's development dependencies turn it on. This check reads
@@ -52,7 +55,18 @@ allow-wildcard-paths = true
 # handler.
 [[bans.features]]
 crate = "tokio"
-allow = ["default", "io-util", "macros", "net", "process", "rt", "sync", "test-util", "time"]
+allow = [
+  "default",
+  "io-util",
+  "macros",
+  "net",
+  "process",
+  "rt",
+  "signal",
+  "sync",
+  "test-util",
+  "time",
+]
 
 # serde_json's `arbitrary_precision` changes how a number reads and compares.
 # pamir-state-files refuses a file unless it compares equal to what the reader

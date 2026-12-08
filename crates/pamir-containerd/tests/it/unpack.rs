@@ -51,7 +51,7 @@ async fn push(
 /// the labels that name its blobs. It makes the record, and gives the lease
 /// up. The engine unpacks under a lease made for the unpack:
 /// each layer prepared, applied, and committed under its chain's key, and the
-/// config labelled with the top one. With the lease deleted, the record
+/// config labeled with the top one. With the lease deleted, the record
 /// keeps everything through those labels. A second unpack of the same image
 /// finds a layer committed already, and its lease then holds that layer too.
 /// It is cut short with a layer half made, and deleting its lease gives that
@@ -655,7 +655,7 @@ async fn a_pull_holds_what_it_fetched_and_skips_what_is_there() -> Outcome {
         .unwrap_or_default();
     let mut label_names: Vec<String> = unpacked.labels.into_keys().collect();
     label_names.sort();
-    writeln!(outcomes, "the layer's snapshot is labelled {label_names:?}")?;
+    writeln!(outcomes, "the layer's snapshot is labeled {label_names:?}")?;
 
     let reference = rig
         .serve(
@@ -764,7 +764,7 @@ async fn a_pull_holds_what_it_fetched_and_skips_what_is_there() -> Outcome {
         the pull's lease holds content the config
         the pull's lease holds content the layer
         the pull's lease holds snapshots/overlayfs the layer's snapshot
-        the layer's snapshot is labelled ["containerd.io/snapshot.ref", "containerd.io/snapshot/diff-id"]
+        the layer's snapshot is labeled ["containerd.io/snapshot.ref", "containerd.io/snapshot/diff-id"]
         pulled again from a repository with no layer: Ok("pulled")
         the second pull's lease holds content the manifest
         the second pull's lease holds content the config

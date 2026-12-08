@@ -36,7 +36,7 @@ use crate::{ip, new_namespace, nft, other_namespace, wait_until_running};
 const DROPPED: Duration = Duration::from_millis(300);
 
 /// How long a connection over IPv6 that should open is given. A new link
-/// finds its first IPv6 neighbour only after some hundreds of milliseconds,
+/// finds its first IPv6 neighbor only after some hundreds of milliseconds,
 /// longer than [`DROPPED`].
 const FIRST_NEIGHBOUR: Duration = Duration::from_secs(5);
 
@@ -769,7 +769,7 @@ fn holds_a_pod_to_its_openings() -> Result<(), Box<dyn Error>> {
 ///
 /// The test takes about two seconds. Each of its four drops is seen only by
 /// a wait of [`DROPPED`] that gets nothing, and its IPv6 connection waits for
-/// the link's first neighbour.
+/// the link's first neighbor.
 #[test]
 #[ignore = "needs a network namespace of its own: `just test-system`"]
 fn holds_a_pod_to_the_hosts_table() -> Result<(), Box<dyn Error>> {

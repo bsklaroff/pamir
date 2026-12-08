@@ -64,7 +64,8 @@ fn wait_until_running(namespace: BorrowedFd<'_>, name: &str) -> Result<(), Box<d
 /// A second network namespace, made on a thread of its own so that the
 /// caller stays where it is. The descriptor keeps it.
 fn other_namespace() -> Result<OwnedFd, Box<dyn Error>> {
-    thread::spawn(|| new_namespace().map_err(|error| error.to_string()))
+    thread::Builder::new()
+        .spawn(|| new_namespace().map_err(|error| error.to_string()))?
         .join()
         .map_err(|_| "the namespace's thread panicked")?
         .map_err(Into::into)

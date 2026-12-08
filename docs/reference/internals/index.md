@@ -8,3 +8,4 @@ The internals section describes Pamir's internal components and implementation:
 - [State files](state-files.md)
 - [Netwall](netwall.md)
 - [pamird's start](pamird-start.md)
+- [Service lifecycle](service-lifecycle.md)

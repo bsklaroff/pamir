@@ -60,9 +60,9 @@ fn request_sequence(kernel: &OwnedFd) -> Result<u32, Box<dyn Error>> {
     Ok(request.sequence)
 }
 
-/// On a socket pair with the test as the kernel: an acknowledgement, an error,
+/// On a socket pair with the test as the kernel: an acknowledgment, an error,
 /// a request for one device answered after a stale answer, one answered with an
-/// error, and one answered with an acknowledgement in place of the device, a
+/// error, and one answered with an acknowledgment in place of the device, a
 /// dump over several datagrams with a stale answer ahead of it, a dump
 /// interrupted by a change and asked for again, a dump the kernel cut short, a
 /// dump interrupted at every attempt, and a datagram longer than the buffer,
@@ -72,7 +72,7 @@ fn request_sequence(kernel: &OwnedFd) -> Result<u32, Box<dyn Error>> {
 fn asks_dumps_and_listens() -> Result<(), Box<dyn Error>> {
     let (ours, kernel) = pair()?;
     let mut socket = Socket::from_descriptor(ours);
-    let answers = thread::spawn(move || -> Result<OwnedFd, String> {
+    let answers = thread::Builder::new().spawn(move || -> Result<OwnedFd, String> {
         let run = || -> Result<(), Box<dyn Error>> {
             let sequence = request_sequence(&kernel)?;
             send(
@@ -171,7 +171,7 @@ fn asks_dumps_and_listens() -> Result<(), Box<dyn Error>> {
         };
         run().map_err(|error| error.to_string())?;
         Ok(kernel)
-    });
+    })?;
 
     let mut outcomes = String::new();
     writeln!(outcomes, "ask: {:?}", socket.ask(&set_up(2)))?;
@@ -207,7 +207,7 @@ fn asks_dumps_and_listens() -> Result<(), Box<dyn Error>> {
     )?;
     writeln!(
         outcomes,
-        "get, an acknowledgement: {}",
+        "get, an acknowledgment: {}",
         got(socket.get(&get_link("eth0")))?
     )?;
     writeln!(
@@ -265,7 +265,7 @@ fn asks_dumps_and_listens() -> Result<(), Box<dyn Error>> {
     ask: the kernel refused: File exists (os error 17)
     get, after a stale answer: ["eth0"]
     get, an error: the kernel refused: No such device (os error 19)
-    get, an acknowledgement: the kernel answered with no object where one was asked for
+    get, an acknowledgment: the kernel answered with no object where one was asked for
     dump in two datagrams: ["lo", "eth0", "pamir0"]
     dump interrupted, then asked again: ["lo", "up"]
     dump cut short: the kernel refused: Interrupted system call (os error 4)
@@ -315,7 +315,7 @@ fn takes_a_datagram_it_cannot_read_for_a_loss() -> Result<(), Box<dyn Error>> {
 fn refuses_requests_after_an_unreadable_dump() -> Result<(), Box<dyn Error>> {
     let (ours, kernel) = pair()?;
     let mut socket = Socket::from_descriptor(ours);
-    let answers = thread::spawn(move || -> Result<OwnedFd, String> {
+    let answers = thread::Builder::new().spawn(move || -> Result<OwnedFd, String> {
         let run = || -> Result<(), Box<dyn Error>> {
             let sequence = request_sequence(&kernel)?;
             send(
@@ -327,7 +327,7 @@ fn refuses_requests_after_an_unreadable_dump() -> Result<(), Box<dyn Error>> {
         };
         run().map_err(|error| error.to_string())?;
         Ok(kernel)
-    });
+    })?;
     let dumped = socket.dump(&dump_links()).map(|found| found.len());
     let asked = socket.ask(&set_up(2));
     let kernel = answers.join().map_err(|_| "the kernel's side panicked")??;

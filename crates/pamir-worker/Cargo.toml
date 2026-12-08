@@ -15,8 +15,11 @@ pamir-netwall.workspace = true
 pamir-state-files.workspace = true
 rustix = { workspace = true, features = ["fs"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "time"] }
+tracing = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 insta.workspace = true
 rustix = { workspace = true, features = ["mount", "net", "thread"] }
 tempfile.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tracing-subscriber = { workspace = true, features = ["fmt", "std"] }

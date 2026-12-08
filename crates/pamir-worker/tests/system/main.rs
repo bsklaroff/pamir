@@ -3,7 +3,6 @@
 //! network namespaces of its own inside it. `just test-system` runs them.
 
 use std::{
-    cell::RefCell,
     error::Error,
     fmt::Write,
     fs::metadata,
@@ -14,7 +13,6 @@ use std::{
         unix::{fs::MetadataExt, net::UnixStream},
     },
     path::PathBuf,
-    rc::Rc,
     thread,
     time::Duration,
 };
@@ -29,11 +27,15 @@ use pamir_worker::{
 };
 use rustix::mount::{UnmountFlags, unmount};
 use tempfile::{tempdir, tempdir_in};
-use tokio::task::{LocalSet, spawn_blocking};
+use tokio::{spawn, sync::oneshot};
+use tracing::subscriber::set_default;
 
+#[path = "../it/logged.rs"]
+mod logged;
 #[path = "../../../pamir-netwall/tests/system/rig.rs"]
 mod rig;
 
+use logged::Logged;
 use rig::new_namespace;
 
 /// `nft` itself, run from the loop: a table loaded inside the netwall's
@@ -101,6 +103,8 @@ async fn runs_nft_in_the_netwall() -> Result<(), Box<dyn Error>> {
 #[tokio::test(flavor = "current_thread")]
 #[ignore = "needs a network namespace of its own: `just test-system`"]
 async fn hands_over_the_resolvers_sockets() -> Result<(), Box<dyn Error>> {
+    let logged = Logged::default();
+    let _subscriber = set_default(logged.subscriber());
     new_namespace()?;
     let directory = tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
     let pin = directory.path().join("netwall");
@@ -112,7 +116,8 @@ async fn hands_over_the_resolvers_sockets() -> Result<(), Box<dyn Error>> {
     let sockets = tempdir()?;
     let path = sockets.path().join("resolver.sock");
     let listener = bind_listener(&path, metadata(sockets.path())?.gid())?;
-    let relay = thread::spawn(move || -> Result<String, String> {
+    let (answer, answered) = oneshot::channel();
+    thread::Builder::new().spawn(move || {
         let ask = || -> Result<String, Box<dyn Error>> {
             let connection = UnixStream::connect(&path)?;
             let (version, sockets) = receive_sockets(connection.as_fd())?;
@@ -132,27 +137,21 @@ async fn hands_over_the_resolvers_sockets() -> Result<(), Box<dyn Error>> {
                 String::from_utf8_lossy(&buffer[..read])
             ))
         };
-        ask().map_err(|error| error.to_string())
-    });
-    let served = LocalSet::new();
-    let reports = Rc::new(RefCell::new(Vec::new()));
-    let reported = Rc::clone(&reports);
-    let serving = served.spawn_local(serve(
-        listener,
-        move || bind_resolver(netwall.as_fd(), resolver),
-        move |error| reported.borrow_mut().push(error.to_string()),
-    ));
-    let received = served
-        .run_until(spawn_blocking(move || relay.join()))
-        .await?
-        .map_err(|_| "the relay's thread panicked")??;
+        let _ = answer.send(ask().map_err(|error| error.to_string()));
+    })?;
+    // The task runs on the test's thread, so the test's subscriber sees what
+    // it logs.
+    let serving = spawn(serve(listener, move || {
+        bind_resolver(netwall.as_fd(), resolver)
+    }));
+    let received = answered.await??;
     serving.abort();
     unmount(&pin, UnmountFlags::DETACH)?;
     assert_snapshot!(
-        format!("{received}\nreported: {:?}", reports.borrow()),
+        format!("{received}\nlogged: {:?}", logged.text()?),
         @r#"
     version 1; over TCP from 10.250.0.1; over UDP: "query"
-    reported: []
+    logged: ""
     "#
     );
     Ok(())

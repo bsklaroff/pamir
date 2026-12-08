@@ -121,21 +121,21 @@ pub enum Refusal {
     /// The containerd namespace has no [`NAMESPACE_LABEL`]. containerd makes
     /// a namespace at the first write into it, so another program made this
     /// one.
-    Unlabelled,
+    Unlabeled,
     /// The containerd namespace carries [`NAMESPACE_LABEL`] with this value,
     /// and the value is not this namespace's name.
-    LabelledFor(String),
+    LabeledFor(String),
 }
 
 impl Display for Refusal {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unlabelled => write!(
+            Self::Unlabeled => write!(
                 formatter,
                 "the containerd namespace exists and has no `{NAMESPACE_LABEL}` label, so Pamir \
                  did not make it"
             ),
-            Self::LabelledFor(name) => write!(
+            Self::LabeledFor(name) => write!(
                 formatter,
                 "the containerd namespace's `{NAMESPACE_LABEL}` label names another namespace, \
                  {name:?}"
@@ -161,8 +161,8 @@ pub fn take_up(namespace: &Namespace, found: Option<&BTreeMap<String, String>>) 
         return TakeUp::Make;
     };
     match labels.get(NAMESPACE_LABEL) {
-        None => TakeUp::Refuse(Refusal::Unlabelled),
+        None => TakeUp::Refuse(Refusal::Unlabeled),
         Some(name) if name == namespace.as_str() => TakeUp::Take,
-        Some(name) => TakeUp::Refuse(Refusal::LabelledFor(name.clone())),
+        Some(name) => TakeUp::Refuse(Refusal::LabeledFor(name.clone())),
     }
 }

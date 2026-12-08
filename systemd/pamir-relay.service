@@ -22,11 +22,21 @@ AmbientCapabilities=CAP_SYS_RESOURCE
 CapabilityBoundingSet=CAP_SYS_RESOURCE
 NoNewPrivileges=yes
 WatchdogSec=10
+# systemd sends SIGKILL to a service that has not exited 10 seconds
+# after SIGTERM.
+TimeoutStopSec=10
 Restart=always
 RestartSec=100ms
 RestartSteps=5
 RestartMaxDelaySec=5
 LimitMEMLOCK=infinity
+# The most malloc arenas glibc makes: one for the event loop, and one
+# for the output thread.
+Environment=MALLOC_ARENA_MAX=2
+# No service leaves a core file. A core of pamird would hold each pod's
+# environment, and a service is not restarted until its core is
+# written.
+LimitCORE=0
 LimitNOFILE=1048576
 OOMScoreAdjust=-999
 TasksMax=16

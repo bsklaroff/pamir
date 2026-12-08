@@ -164,7 +164,7 @@ fn a_document_reads_as_containerd_reads_it_or_is_refused() -> Result<(), Box<dyn
     "a manifest whose subject has a SHA-384 digest": "sha384:6a98de7177ffb3d0fca315a20ca7eed695b0a594ad542181cc616e47c0f14158d593a76eaf331f1bf7f8a2cc8b1401bb" is not a SHA-256 or SHA-512 digest
     "an index with its manifests in capitals": the field "MANIFESTS" differs from `manifests` only by case
     "a config with its rootfs in another case": the field "RootFS" differs from `rootfs` only by case
-    "a config with a working directory spelt with the Kelvin sign": the field "WorKingDir" differs from `WorkingDir` only by case
+    "a config with a working directory spelled with the Kelvin sign": the field "WorKingDir" differs from `WorkingDir` only by case
     "a layer's urls holding null": the JSON does not read: invalid type: null, expected a string at line 1 column 5
     "a config's Env holding null": the JSON does not read: invalid type: null, expected a string at line 1 column 5
     "a config's history holding null": the JSON does not read: invalid type: null, expected an object at line 1 column 4

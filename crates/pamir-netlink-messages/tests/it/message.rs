@@ -10,7 +10,7 @@ use pamir_netlink_messages::{
 
 use crate::recorded;
 
-/// The kernel's acknowledgement and its refusal of an address that exists,
+/// The kernel's acknowledgment and its refusal of an address that exists,
 /// as it gave them, and the end of a dump. A dump's end that carries an
 /// error, as the kernel writes one for a dump it cut short, is an error and
 /// not the end of a whole listing.

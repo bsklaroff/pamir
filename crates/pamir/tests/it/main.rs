@@ -1,5 +1,7 @@
 //! Integration tests of `pamir`, which run the built program.
 
+mod services;
+
 use std::{
     env,
     error::Error,

@@ -2354,7 +2354,7 @@
     }
   },
   {
-    "name": "a config with a working directory spelt with the Kelvin sign",
+    "name": "a config with a working directory spelled with the Kelvin sign",
     "text": "{\"config\":{\"Wor\\u212aingDir\":\"/\"},\"rootfs\":{\"type\":\"layers\",\"diff_ids\":[]}}",
     "answer": {
       "diffIds": []

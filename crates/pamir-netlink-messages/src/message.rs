@@ -171,7 +171,7 @@ pub struct Message<'a> {
 
 impl Message<'_> {
     /// The message's answer to its request, if it ends one: an
-    /// acknowledgement, an error, or the end of a dump. A dump that the
+    /// acknowledgment, an error, or the end of a dump. A dump that the
     /// kernel cut short ends with its error in the message that ends it, so
     /// that end reads as the error. A dump that a change interrupted ends as
     /// a whole one does, with `NLM_F_DUMP_INTR` in its messages' flags, and

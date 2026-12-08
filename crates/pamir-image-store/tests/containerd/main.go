@@ -49,7 +49,7 @@ type Answer struct {
 	Blobs   *[]Blob           `json:"blobs,omitempty"`
 	Labels  map[string]string `json:"labels,omitempty"`
 	// LabelsRefused says that containerd's client stopped with a panic
-	// while it labelled the blobs.
+	// while it labeled the blobs.
 	LabelsRefused string    `json:"labelsRefused,omitempty"`
 	DiffIDs       *[]string `json:"diffIds,omitempty"`
 }
@@ -113,7 +113,7 @@ func document(directory string, c Case) ([]byte, error) {
 	}
 }
 
-// labels runs containerd's labelling of a document's children, and turns a
+// labels runs containerd's labeling of a document's children, and turns a
 // panic into a refusal.
 func labels(s *store, descriptor ocispec.Descriptor) (labels map[string]string, refused string) {
 	defer func() {

@@ -41,6 +41,12 @@ The relay, which carries every connection to and from pods.
 The registry, which serves each namespace's registry over containerd's image
 store.
 
+## [pamir-service-lifecycle](./pamir-service-lifecycle)
+
+What `pamird`, the relay, and the registry have in common as services: the event loop, job threads,
+locked memory, systemd's readiness and watchdog, signals, logging, and the watching and reading of
+a directory of state files.
+
 ## [pamir-netshim](./pamir-netshim)
 
 The program in a pod's netshim container.

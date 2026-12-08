@@ -212,7 +212,7 @@ fn listed(host: &HostState) -> Vec<String> {
 /// gateway, and an address in a `/8`. A lone address takes the gateways its
 /// routes go through: one named only with the `onlink` flag, and both of a
 /// route of two paths. A gateway-less route on a lone address names no
-/// neighbour: a `wg-quick` full tunnel's default route in table 51820, and
+/// neighbor: a `wg-quick` full tunnel's default route in table 51820, and
 /// an "exclude private IPs" tunnel's prefixes in the main table, give
 /// nothing, so pods may go through the tunnel.
 #[test]

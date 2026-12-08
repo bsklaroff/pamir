@@ -140,7 +140,7 @@ fn renders_the_default_tables() {
 /// Spike 40's host, with the values its report gives: its subnet in
 /// `nodeaddrs`, an address and a prefix in `denied`, the six prefixes it
 /// routed out of devices that were not uplinks, its pod's opening to a
-/// neighbour's port 80, and `wan0` as its uplink.
+/// neighbor's port 80, and `wan0` as its uplink.
 #[test]
 fn renders_every_set_with_entries() -> Result<(), Box<dyn Error>> {
     let range = Range::DEFAULT;

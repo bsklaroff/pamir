@@ -1,7 +1,7 @@
 # Netwall
 
 The netwall limits all `internet` pods to the public internet. A pod may reach public addresses, but
-not the host, the host's neighbours, or any non-public address, unless Pamir's config opens one to
+not the host, the host's neighbors, or any non-public address, unless Pamir's config opens one to
 it.
 
 Every `internet` pod's veth ends in one network namespace for the node, the netwall. The netwall
@@ -46,7 +46,7 @@ A pod's packet meets the netwall's rules in this order:
 | a packet with IP options is dropped | options can change a packet's path |
 | a packet that connection tracking marks invalid is dropped | the host translates only what it tracks, so such a packet would leave with the pod's address |
 | `opened` is let through | an opening the operator sets in Pamir's config is the one way past the drops below |
-| `nodeaddrs`, `nonpublic`, `denied`, and `routed` are dropped | a pod may not reach the host, the host's neighbours, any non-public address, an address the config denies, or what the host routes off its uplinks |
+| `nodeaddrs`, `nonpublic`, `denied`, and `routed` are dropped | a pod may not reach the host, the host's neighbors, any non-public address, an address the config denies, or what the host routes off its uplinks |
 | TCP, UDP, and ICMP to anywhere else are let through | a pod may reach the public internet |
 | in the netwall itself, only DNS on the resolver's address is served | nothing else listens there |
 

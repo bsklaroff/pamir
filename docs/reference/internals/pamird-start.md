@@ -57,7 +57,7 @@ A pod's packets cross the host: they come in by `pamir0` and leave by an uplink.
 packet from one device to another only where `net.ipv4.ip_forward` is on, so step 6 turns it on, as
 Docker does. The netwall's namespace has a switch of its own, and step 5 turns it on.
 
-The switch covers the whole host. A host that had it off would now also pass on what a neighbour
+The switch covers the whole host. A host that had it off would now also pass on what a neighbor
 routes through it from one of its networks to another, such as a VPN or a second network card. So
 the first time `pamird` starts, it records whether forwarding was off. Where it was, the [host's
 table](netwall.md#the-hosts-table) gets one more rule: it drops whatever the host would forward that

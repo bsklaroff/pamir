@@ -156,7 +156,7 @@ fn default_route_devices(host: &HostState) -> BTreeSet<&str> {
 /// gateway through which its routes go, in any table: a cloud's gateway shows
 /// only that way, by an on-link route or by the `onlink` flag. A gateway-less
 /// route on such a device, such as a WireGuard tunnel's route, names no
-/// neighbour and gives nothing. The list is merged.
+/// neighbor and gives nothing. The list is merged.
 pub fn nodeaddrs(host: &HostState) -> Vec<Prefix> {
     let mut found = Vec::new();
     let mut lone = BTreeSet::new();

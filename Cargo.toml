@@ -27,6 +27,7 @@ pamir-netlink-messages = { path = "crates/pamir-netlink-messages" }
 pamir-netwall = { path = "crates/pamir-netwall" }
 pamir-registry = { path = "crates/pamir-registry" }
 pamir-relay = { path = "crates/pamir-relay" }
+pamir-service-lifecycle = { path = "crates/pamir-service-lifecycle" }
 pamir-state-files = { path = "crates/pamir-state-files" }
 pamir-wire-format = { path = "crates/pamir-wire-format" }
 pamird = { path = "crates/pamird" }
@@ -48,6 +49,8 @@ tonic = { version = "0.14.9", default-features = false }
 tonic-prost = "0.14.9"
 tonic-prost-build = "0.14.9"
 tower-service = "0.3.3"
+tracing = { version = "0.1.44", default-features = false }
+tracing-subscriber = { version = "0.3.23", default-features = false }
 
 # Any warning fails `just lint`, so every level here is "warn".
 [workspace.lints.rust]

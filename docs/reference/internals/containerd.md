@@ -184,7 +184,7 @@ matches. Three rules keep it that way:
    backends makes it, the test snapshots the message, and the fake sends containerd's message.
    Every other refusal has a plain message the fake writes.
 3. A test that passes against the fake but would fail against containerd is a bug in the fake. A
-   behaviour of containerd that no such test checks is not.
+   behavior of containerd that no such test checks is not.
 
 Some tests check what Pamir's design assumes of containerd: how it answers for a blob it already
 holds, what it puts on a lease, which manifests it picks from an index, and how it reads a label in

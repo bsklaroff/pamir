@@ -135,8 +135,8 @@ async fn a_namespace_is_taken_up_from_the_listing() -> Outcome {
     absent: None, so Make
     absent, asked for by name: pamir-web {}
     made: Some({"pamir.dev/namespace": "web"}), so Take
-    made, for another namespace: Refuse(LabelledFor("web"))
-    written to and never made: Some({}), so Refuse(Unlabelled)
+    made, for another namespace: Refuse(LabeledFor("web"))
+    written to and never made: Some({}), so Refuse(Unlabeled)
     made again: Some((AlreadyExists, "namespace \"pamir-web\": already exists"))
     pamir-a--b: Some((InvalidArgument, "identifier \"pamir-a--b\" must match ^[A-Za-z0-9]+(?:[._-](?:[A-Za-z0-9]+))*$: invalid argument"))
     "#);
@@ -398,7 +398,7 @@ async fn a_label_too_long_is_refused() -> Outcome {
     let refused = calls
         .leases()
         .create(CreateRequest {
-            id: "pamir-test-labelled".to_owned(),
+            id: "pamir-test-labeled".to_owned(),
             labels: labels.clone().into_iter().collect(),
         })
         .await;
@@ -439,7 +439,7 @@ async fn a_label_too_long_is_refused() -> Outcome {
         .containers()
         .create(CreateContainerRequest {
             container: Some(Container {
-                id: "labelled".to_owned(),
+                id: "labeled".to_owned(),
                 labels: labels.clone().into_iter().collect(),
                 runtime: Some(Runtime {
                     name: "io.containerd.runc.v2".to_owned(),
@@ -465,7 +465,7 @@ async fn a_label_too_long_is_refused() -> Outcome {
         .snapshots()
         .prepare(PrepareSnapshotRequest {
             snapshotter: SNAPSHOTTER.to_owned(),
-            key: "labelled".to_owned(),
+            key: "labeled".to_owned(),
             labels: labels.clone().into_iter().collect(),
             ..PrepareSnapshotRequest::default()
         })

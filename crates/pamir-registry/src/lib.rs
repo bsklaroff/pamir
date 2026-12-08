@@ -5,11 +5,17 @@
 //! It holds containerd's socket, so it runs as root, with no capability.
 //! `pamir registry` runs it.
 
-use std::process::ExitCode;
+use std::{convert::Infallible, process::ExitCode};
 
-/// Runs the registry until it ends.
-#[expect(clippy::print_stderr, reason = "a stub, which has no log to write to")]
+use tracing::info;
+
+/// Runs the registry until it is asked to stop.
 pub fn run() -> ExitCode {
-    eprintln!(concat!(env!("CARGO_PKG_NAME"), " is not built yet"));
-    ExitCode::FAILURE
+    pamir_service_lifecycle::run(|service| async move {
+        info!(version = env!("CARGO_PKG_VERSION"), "started");
+        service.ready();
+        info!("ready");
+        service.stop().requested().await;
+        Ok::<(), Infallible>(())
+    })
 }

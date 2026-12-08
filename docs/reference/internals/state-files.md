@@ -243,7 +243,7 @@ each. Within one entry, the pod must carry every label.
 The kind is part of every entry because whoever makes a pod chooses its id and labels. Only root
 makes operator pods, through the admin socket. Whoever has access to a namespace's management API
 makes tenant pods, with any id or labels. Without the kind, an entry for the pod named `server`
-would admit a tenant pod given that id once the operator pod is gone, and an entry for pods labelled
+would admit a tenant pod given that id once the operator pod is gone, and an entry for pods labeled
 `role=router` would admit any tenant pod given that label. With it, no tenant pod matches an entry
 for operator pods. A socket that admits both kinds has an entry for each.
 

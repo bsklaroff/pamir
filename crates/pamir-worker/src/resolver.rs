@@ -5,8 +5,6 @@
 //! bind closes the connection with nothing sent.
 
 use std::{
-    error::Error,
-    fmt::{self, Display, Formatter},
     fs, io,
     os::{
         fd::AsFd,
@@ -19,6 +17,7 @@ use std::{
 use pamir_netwall::{ResolverSockets, send_sockets};
 use pamir_state_files::RELAY_VERSION;
 use tokio::{net::UnixListener, time::sleep};
+use tracing::warn;
 
 /// Binds the relay's socket for asking at `path`, readable and writable by
 /// root and by `group`, the relay's group. It is bound under another name
@@ -45,69 +44,28 @@ pub fn bind_listener(path: &Path, group: u32) -> io::Result<UnixListener> {
 /// sockets are sent on the connection as accepted, with no wait for it to be
 /// writable, since four bytes and two descriptors never fill a new socket. They
 /// are dropped once sent. A failure to make them closes the connection with
-/// nothing sent, and goes to `report`. A failure to accept a connection goes to
-/// `report` too, and the service goes on. A relay asks again when it does not
-/// get its sockets.
-pub async fn serve(
-    listener: UnixListener,
-    mut make: impl FnMut() -> io::Result<ResolverSockets>,
-    mut report: impl FnMut(ResolverError),
-) {
+/// nothing sent, and is logged. A failure to accept a connection is logged too,
+/// and the service goes on. A relay asks again when it does not get its
+/// sockets.
+pub async fn serve(listener: UnixListener, mut make: impl FnMut() -> io::Result<ResolverSockets>) {
     loop {
         let connection = match listener.accept().await {
             Ok((connection, _)) => connection,
             Err(error) => {
-                report(ResolverError::Accept(error));
+                warn!("the relay's connection could not be accepted: {error}");
                 // A full descriptor table stays full until something closes,
                 // so the next try waits a moment.
                 sleep(Duration::from_millis(100)).await;
                 continue;
             }
         };
-        let sent = make().map_err(ResolverError::Bind).and_then(|sockets| {
-            send_sockets(connection.as_fd(), RELAY_VERSION, &sockets)
-                .map_err(ResolverError::Connection)
-        });
-        if let Err(error) = sent {
-            report(error);
+        match make() {
+            Ok(sockets) => {
+                if let Err(error) = send_sockets(connection.as_fd(), RELAY_VERSION, &sockets) {
+                    warn!("the resolver's sockets could not be sent: {error}");
+                }
+            }
+            Err(error) => warn!("the resolver's sockets could not be bound: {error}"),
         }
     }
 }
-
-/// A failure of the exchange, for pamird's log.
-#[derive(Debug)]
-pub enum ResolverError {
-    /// A connection could not be accepted.
-    Accept(io::Error),
-    /// The sockets could not be bound.
-    Bind(io::Error),
-    /// The sockets could not be sent on a connection.
-    Connection(io::Error),
-}
-
-impl Display for ResolverError {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        match self {
-            ResolverError::Accept(error) => {
-                write!(
-                    formatter,
-                    "the relay's connection could not be accepted: {error}"
-                )
-            }
-            ResolverError::Bind(error) => {
-                write!(
-                    formatter,
-                    "the resolver's sockets could not be bound: {error}"
-                )
-            }
-            ResolverError::Connection(error) => {
-                write!(
-                    formatter,
-                    "the resolver's sockets could not be sent: {error}"
-                )
-            }
-        }
-    }
-}
-
-impl Error for ResolverError {}

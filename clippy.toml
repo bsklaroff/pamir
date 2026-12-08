@@ -2,3 +2,22 @@
 # panic is how a test fails.
 allow-expect-in-tests = true
 allow-unwrap-in-tests = true
+
+# A service runs one event loop and a thread only where its plan names one.
+# A service starts a thread through `pamir-service-lifecycle`'s
+# `Service::start_thread`, and review holds that rule. The build refuses
+# `thread::spawn`, which panics where `thread::Builder::spawn` returns the
+# refusal, and leaves `Builder::spawn` to tests and to the lifecycle's own
+# code. Nothing uses tokio's pool for blocking calls. A host name given
+# where an address is wanted, as to `TcpStream::connect`, also reaches the
+# pool, and Pamir dials addresses and unix sockets, never names.
+disallowed-methods = [
+  { path = "std::thread::spawn", reason = "start a thread with `thread::Builder`, whose refusal is an error" },
+  { path = "std::thread::Scope::spawn", reason = "start a thread with `thread::Builder`, whose refusal is an error" },
+  { path = "tokio::task::spawn_blocking", reason = "a service does no blocking work on tokio's pool" },
+  { path = "tokio::runtime::Handle::spawn_blocking", reason = "a service does no blocking work on tokio's pool" },
+  { path = "tokio::runtime::Runtime::spawn_blocking", reason = "a service does no blocking work on tokio's pool" },
+  { path = "tokio::task::JoinSet::spawn_blocking", reason = "a service does no blocking work on tokio's pool" },
+  { path = "tokio::task::JoinSet::spawn_blocking_on", reason = "a service does no blocking work on tokio's pool" },
+  { path = "tokio::net::lookup_host", reason = "a host name is looked up on tokio's pool" },
+]

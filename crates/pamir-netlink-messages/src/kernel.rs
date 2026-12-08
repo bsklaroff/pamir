@@ -10,7 +10,7 @@ pub const AF_INET: u8 = 2;
 pub const AF_UNSPEC: u8 = 0;
 
 /// A message that carries an error, or with an error of zero an
-/// acknowledgement.
+/// acknowledgment.
 pub const NLMSG_ERROR: u16 = 2;
 /// The message that ends a dump.
 pub const NLMSG_DONE: u16 = 3;
@@ -19,7 +19,7 @@ pub const NLMSG_DONE: u16 = 3;
 pub const NLM_F_REQUEST: u16 = 0x1;
 /// One of several messages of an answer.
 pub const NLM_F_MULTI: u16 = 0x2;
-/// Asks for an acknowledgement.
+/// Asks for an acknowledgment.
 pub const NLM_F_ACK: u16 = 0x4;
 /// The dump was interrupted by a change, and must be asked for again.
 pub const NLM_F_DUMP_INTR: u16 = 0x10;
