@@ -196,11 +196,14 @@ deny:
             --config deny-shipped.toml check bans || exit 1; \
     done
 
-# The schema is compared against the last release, which is the nearest tag
-# that names a version. Before the first there is nothing to compare, but a
-# shallow clone only looks that way, so it is refused.
+# The API's schema is compared against the last release, which is the nearest
+# tag that names a version. Before the first there is nothing to compare, but a
+# shallow clone only looks that way, so it is refused. The records' schemas are
+# compared against the schemas their migrations registered instead, by
+# `pamir-dev check-records`, whose rules a test that runs `buf` holds to the
+# verdict each kind of change takes.
 #
-# Check the schema, its comments, its callers' compatibility, and its reference.
+# Check the schemas, their comments, their compatibility, and the reference.
 proto:
     buf format --diff --exit-code
     buf lint
@@ -208,7 +211,9 @@ proto:
         || { echo "a shallow clone has no tags: run \`git fetch --unshallow --tags\`" >&2; \
             exit 1; }
     last=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null) || exit 0; \
-        buf breaking --against ".git#tag=$last"
+        buf breaking proto --against ".git#tag=$last,subdir=proto"
+    {{ dev }} check-records
+    cargo nextest run --locked -p pamir-dev --run-ignored only
     {{ dev }} generate-api-reference --check
 
 # `pamir-containerd` is generated from a copy of containerd's schema. The
@@ -316,6 +321,15 @@ test-containerd: containerd-release
 # Run the netwall's system tests, against the kernel, `nft`, and `ip`.
 test-netwall:
     rootlesskit cargo nextest run --locked -p pamir-netwall -p pamir-worker --test system \
+        --run-ignored only
+
+# The database's system test runs as root of a user namespace that
+# rootlesskit makes, and mounts a small filesystem in the mount namespace it
+# makes, so it touches nothing on the machine.
+#
+# Run the database's system test, on a filesystem that fills.
+test-database:
+    rootlesskit cargo nextest run --locked -p pamir-database --test system \
         --run-ignored only
 
 # Each of the services' system tests starts the built `pamir` as a transient
@@ -486,7 +500,7 @@ ci: tools-check lint build test deny proto containerd-schema units docs
 #
 # Run the system tests, against containerd, the kernel, `nft`, `ip`, systemd, and gVisor.
 test-system: containerd-release && containerd-answers test-containerd test-netwall test-services \
-    test-netshim
+    test-netshim test-database
     [[ "$(GOTOOLCHAIN=local go version "{{ containerd_kept }}/bin/containerd")" \
         == *": {{ go_version }}" ]] \
         || { echo "containerd {{ containerd_version }} is not built with {{ go_version }}:" \

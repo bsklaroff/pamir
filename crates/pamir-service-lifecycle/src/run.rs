@@ -19,7 +19,7 @@ use tracing::{debug, error, info, warn};
 
 use crate::{
     Stop,
-    job_thread::{self, JobThread, Jobs, Running, STACK_BYTES},
+    job_thread::{self, JobThread, Jobs, Running, STACK_BYTES, Threads},
     log::{self, LEVEL_VARIABLE, StandardError},
     memory::{self, Locked, SKIP_VARIABLE},
     panic, stop,
@@ -50,13 +50,13 @@ impl Service {
     pub fn stop(&self) -> Stop {
         self.stop.clone()
     }
+}
 
-    /// Starts a job thread, named `name` for `top -H`, that runs `body` on the
-    /// jobs it is handed. A service starts its threads before it is ready.
-    /// Once the service's future returns, [`run`] closes each thread's queue,
-    /// and waits for the thread to finish the jobs already in it. A
-    /// [`JobThread`] still held anywhere then refuses jobs.
-    pub fn start_thread<Job: Send + 'static>(
+/// A service starts its threads before it is ready. Once the service's future
+/// returns, [`run`] closes each thread's queue, and waits for the thread to
+/// finish the jobs already in it.
+impl Threads for Service {
+    fn start_thread<Job: Send + 'static>(
         &self,
         name: &'static str,
         body: impl FnOnce(Jobs<Job>) + Send + 'static,

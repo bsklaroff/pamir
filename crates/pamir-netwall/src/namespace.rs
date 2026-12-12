@@ -119,10 +119,11 @@ pub fn loopback_changes(
 /// kernel decides whether a file is a network namespace: it refuses a join
 /// of anything else with `EINVAL`.
 pub fn make_or_find(pin: &Path, range: Range) -> Result<OwnedFd, NamespaceError> {
-    // A FIFO at the pin, opened without blocking, cannot hang the start.
+    // A FIFO at the pin, opened without blocking, cannot hang the start, and
+    // a terminal there does not become pamird's.
     let namespace = match open(
         pin,
-        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
         Mode::empty(),
     ) {
         Ok(opened) => opened,
@@ -191,7 +192,7 @@ fn make(pin: &Path, range: Range) -> Result<OwnedFd, NamespaceError> {
         // without blocking, cannot hang the start.
         open(
             pin,
-            OFlags::RDONLY | OFlags::CREATE | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            OFlags::RDONLY | OFlags::CREATE | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
             Mode::from_raw_mode(0o644),
         )
         .map_err(|error| at("making the pin", pin)(error.into()))?;
@@ -201,7 +202,12 @@ fn make(pin: &Path, range: Range) -> Result<OwnedFd, NamespaceError> {
     })();
     drop(home);
     made?;
-    Ok(File::open(pin).map_err(at("opening the pin", pin))?.into())
+    open(
+        pin,
+        OFlags::RDONLY | OFlags::NOCTTY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(|error| at("opening the pin", pin)(error.into()))
 }
 
 /// Brings the calling thread's loopback to what the netwall needs.

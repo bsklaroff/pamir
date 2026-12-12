@@ -28,8 +28,8 @@ pub struct Block {
     pub releasing: bool,
 }
 
-/// Every block held on the node, and the counter for blocks. `worker.db`
-/// keeps it, each change committed before it is used.
+/// Every block held on the node, and the counter for blocks. The worker role's
+/// store keeps it, each change committed before it is used.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Blocks {
     /// Each held block.

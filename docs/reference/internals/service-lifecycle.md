@@ -33,17 +33,18 @@ work never goes to tokio's pool for blocking calls. `clippy.toml` refuses `spawn
 ## Job threads
 
 A service runs work that would make the loop wait, such as a database's commits, on a job thread.
-`Service::start_thread` starts one, with a name and a 256 KiB stack, and gives the loop a
-`JobThread` and the thread its `Jobs`:
+`Threads::start_thread`, on the service's `Service`, starts one, with a name and a 256 KiB stack,
+and gives the loop a `JobThread` and the thread its `Jobs`:
 
 | Call | Does |
 |---|---|
 | `JobThread::hand` | hands the thread a job, and never waits |
+| `JobThread::clone` | another handle on the same thread, for a second task that hands it jobs |
 | `Jobs` as an iterator | each job in turn, waiting for the next, until `run` has ended the thread and no job is left |
 | `Jobs::waiting` | the next job already in the queue, or none, without waiting for one |
 
-pamird's database thread is to use `Jobs::waiting` for group commit: it takes a job, drains the rest
-of the queue, and commits them all with one sync.
+A database thread uses `Jobs::waiting` to share a commit: it takes a job, takes the rest of the
+queue, and stores them all in one commit ([Database](database.md)).
 
 Under the [lock on memory](#locked-memory) a thread's whole stack is resident from its start, so
 each thread has 256 KiB, where Rust's default is 2 MiB. What a thread allocates and frees also
@@ -233,6 +234,11 @@ on locked memory. `pamir`'s integration tests stand in for systemd with a datagr
 temporary directory, named in `NOTIFY_SOCKET`, and read each word a service sends. They give a
 service one end of a socket pair as its standard error, named in `JOURNAL_STREAM`, to read its
 lines as the journal would.
+
+Another crate's test starts a job thread with `TestThreads`, under the crate's `test-threads`
+feature, since only `run` makes a `Service`. `TestThreads::finish` closes the threads' queues as
+`run` does, and waits for them. A thread it starts gets the test's subscriber, so the test reads
+what the thread logs. `deny-shipped.toml` keeps the feature out of every program Pamir ships.
 
 `just test-services` runs the system tests, which start the built `pamir` as transient units of
 the user's own systemd. They show that systemd counts a service started once it is ready, that a

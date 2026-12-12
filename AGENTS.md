@@ -25,8 +25,8 @@
 
 - PREFER integration tests, e.g., at `it/...` over unit tests. Use unit tests for code that has no
   outside to drive it from, e.g., a parser
-- PREFER real sockets, pipes, temporary directories, and in-memory SQLite over stand-ins, wherever a
-  test can have them without root
+- PREFER real sockets, pipes, and temporary directories over stand-ins, wherever a test can have
+  them without root
 - ALWAYS fake another program, e.g., containerd or pamird, by serving its protocol inside the test's
   process, from the service its schema generates
 - PREFER keeping what code decides apart from the calls that carry it out, and testing the decisions

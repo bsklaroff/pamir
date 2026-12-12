@@ -1,0 +1,16 @@
+// The worker role's records: what pamird's worker role keeps in
+// `/var/lib/pamir/worker`. `Record` names every kind of record, and each record
+// is kept as its kind's message, in protobuf, under its key. A change follows
+// protobuf's rules: a field is added under a new number, a removed field's
+// number and name are reserved, and a field's type never changes. A change
+// that the last migration's builds could not read whole needs a new migration
+// (`pamir-dev new-migration worker`).
+syntax = "proto3";
+
+package pamir.records.worker;
+
+// Every kind of record the worker role keeps, as one field each: the field's
+// name is the kind's, and its type is the kind's message. A kind added is a
+// field under a new number, and a kind removed has its number and name
+// reserved. The role keeps no kind yet.
+message Record {}

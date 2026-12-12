@@ -10,6 +10,12 @@ publish.workspace = true
 [lints]
 workspace = true
 
+# Lets another crate's tests start a job thread, which a service starts only
+# through the `Service` that `run` gives it. `deny-shipped.toml` keeps it out
+# of every program Pamir ships.
+[features]
+test-threads = []
+
 [dependencies]
 rustix = { workspace = true, features = ["fs", "mm", "net", "process"] }
 tokio = { workspace = true, features = ["macros", "net", "rt", "signal", "sync", "time"] }

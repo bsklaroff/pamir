@@ -2,7 +2,7 @@
 //! Pamir's config, runs pods through containerd, keeps the netwall, and serves
 //! the image API. It runs as root, and `pamir daemon` runs it.
 //!
-//! It joins its two halves, the `pamir-control` and `pamir-worker` crates,
+//! It joins its two roles, the `pamir-control` and `pamir-worker` crates,
 //! by an in-memory pipe that carries the protocol a remote node's
 //! connection would, so neither calls into the other.
 

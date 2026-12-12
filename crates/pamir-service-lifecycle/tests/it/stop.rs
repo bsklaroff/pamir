@@ -8,7 +8,7 @@ use std::{
 };
 
 use insta::assert_snapshot;
-use pamir_service_lifecycle::{Jobs, run};
+use pamir_service_lifecycle::{Jobs, Threads, run};
 use rustix::process::{Pid, Signal, kill_process};
 use tracing::info;
 

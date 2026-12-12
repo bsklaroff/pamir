@@ -16,7 +16,9 @@ mod stop;
 mod systemd;
 mod watch;
 
-pub use job_thread::{JobThread, JobThreadEnded, Jobs};
+#[cfg(feature = "test-threads")]
+pub use job_thread::TestThreads;
+pub use job_thread::{JobThread, JobThreadEnded, Jobs, Threads};
 pub use run::{Service, run};
 pub use stop::Stop;
 pub use watch::{Also, Directory, Look, ReadError, Watch, Watched};

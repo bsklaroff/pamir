@@ -9,16 +9,21 @@ targets = [
 
 # A version its authors have withdrawn is refused, and not only warned of.
 #
-# pin-project-lite 0.2.18 is let past until its replacement is a week old.
-# Its authors withdrew every version before 0.2.19 on 2026-12-02, the day
-# 0.2.19 came out, for a macro that accepted code it should refuse. Cargo
-# takes no version younger than a week (`.cargo/config.toml`). From
-# 2026-12-09, run `cargo update --package pin-project-lite --precise 0.2.19`
-# and remove the entry.
+# serde, serde_core, and serde_derive 1.0.229 are let past until their
+# replacement is a week old, since Cargo takes no version younger than a week
+# (`.cargo/config.toml`). Their authors withdrew 1.0.229 on 2026-12-08,
+# the day 1.0.230 came out: serde_core 1.0.229 said it builds with Rust 1.56
+# but needs the serde_derive that needs 1.71, so Cargo could choose it for
+# an older Rust that then could not build it (serde-rs/serde#3088). Pamir's
+# Rust is newer than either. From 2026-12-16, run
+# `cargo update --package serde --package serde_core --package serde_derive --precise 1.0.230`
+# and remove the three entries.
 [advisories]
 yanked = "deny"
 ignore = [
-  { crate = "pin-project-lite@0.2.18", reason = "its replacement is under a week old" },
+  { crate = "serde@1.0.229", reason = "its replacement is under a week old" },
+  { crate = "serde_core@1.0.229", reason = "its replacement is under a week old" },
+  { crate = "serde_derive@1.0.229", reason = "its replacement is under a week old" },
 ]
 
 [licenses]

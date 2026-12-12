@@ -65,8 +65,9 @@ The system tests are not part of `just ci` or `just test`. They need [Go](https:
 `setpriv`, and a user session of systemd. netshim's tests under gVisor run on the `runsc` that
 `just test-netshim` fetches, and not on the machine's own `runsc`. The containerd tests refuse to
 run as root. The netwall's, the worker's, and netshim's system tests refuse to run outside a user
-namespace, such as the one `rootlesskit` makes. The services' system tests run the registry as a
-unit of the user's systemd, and `just test-services` runs them alone.
+namespace, such as the one `rootlesskit` makes, and so does the database's, which `just
+test-database` runs alone. The services' system tests run the registry as a unit of the user's
+systemd, and `just test-services` runs them alone.
 
 ## Formatting
 
@@ -84,8 +85,8 @@ just lint
 # crate only tests may use in a shipped program
 just deny
 
-# The API schema: its format, its lint, compatibility with the last release,
-# and the generated reference
+# The schemas: their format and lint, the API's compatibility with the last
+# release, the records' with the latest migration, and the generated reference
 just proto
 
 # The copy of containerd's schema: every file the same as containerd's
@@ -115,6 +116,41 @@ commit message, which is the only record of it:
 ```shell
 CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo update --package <name> --precise <version>
 ```
+
+## Records
+
+pamird's records are protobuf messages in `crates/pamir-records/proto`. Each role's schema
+has its history in its list of migrations, such as
+`crates/pamir-records/src/control/migrations.rs`, and in the schemas those migrations
+registered, under `crates/pamir-records/schemas`.
+
+A change to the records lands as one commit, rebased onto `main`. `just proto` checks the tree
+alone, so a commit before the last one of several would reach `main` unchecked.
+
+To change a record or a kind of record:
+
+1. Change the message by protobuf's rules. For a kind added or removed, change the field of the
+   role's `Record` message, and the role's `KINDS`.
+
+2. Run `just proto`. It fails where the change takes a migration.
+
+3. If it fails, add a migration to the role, with a comment that says what it changes, and give it
+   work where protobuf's rules cannot carry the change. The command registers the role's schema
+   for the migration:
+
+   ```shell
+   cargo run --package pamir-dev -- new-migration <role> <words> --comment "<what it changes>"
+   ```
+
+4. If the schema changes again before the migration reaches `main`, or a rebase brings in another
+   migration, register the role's schema again:
+
+   ```shell
+   cargo run --package pamir-dev -- register-schema <role>
+   ```
+
+[Records](docs/reference/internals/records.md) has the rules, which changes take
+a migration, and which migrations take work.
 
 ## Crate structure
 

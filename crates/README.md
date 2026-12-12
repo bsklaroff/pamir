@@ -8,17 +8,28 @@ pamird's admin socket.
 
 ## [pamird](./pamird)
 
-The node service. It joins its control and worker halves.
+The node service. It joins its control and worker roles.
 
 ## [pamir-control](./pamir-control)
 
-The control half of pamird: the API, namespaces, and Pamir's config.
+The control role of pamird: the API, namespaces, and Pamir's config.
 
 ## [pamir-worker](./pamir-worker)
 
-The worker half of pamird: pods through containerd, the services' runtime directories, the `nft`
+The worker role of pamird: pods through containerd, the services' runtime directories, the `nft`
 runner and the serving of the resolver's sockets, and the state files the relay and the registry
 read.
+
+## [pamir-database](./pamir-database)
+
+One role's records, kept in a state in memory, owned by a job thread of its own that decides every
+change and publishes snapshots, made durable in a redb store. Each of pamird's roles, control and
+worker, gives it its own records and decisions.
+
+## [pamir-records](./pamir-records)
+
+Both roles' records: their protobuf messages, and each role's migrations, the schemas they
+registered, its state, and its decisions, which `pamir-database` takes.
 
 ## [pamir-netwall](./pamir-netwall)
 
@@ -87,4 +98,5 @@ generates.
 
 ## [pamir-dev](./pamir-dev)
 
-Development commands for the repository, run by the `justfile`.
+Development commands for the repository, run by the `justfile`, and `new-migration` and
+`register-schema`, which add a migration of a role's records and register its schema.
