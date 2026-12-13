@@ -395,12 +395,10 @@ fn decision(
 ) -> Result<Decision, String> {
     let shown = root.join(SETTINGS_PATH);
     let fail = |error: io::Error| format!("{}: {error}", shown.display());
-    let file = match openat2(
+    let file = match open_in_root(
         root_directory,
-        SETTINGS_PATH,
+        Path::new(SETTINGS_PATH),
         OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
-        Mode::empty(),
-        ResolveFlags::IN_ROOT,
     ) {
         Ok(opened) => {
             let (bytes, _) = read_file(opened).map_err(fail)?;
@@ -659,16 +657,37 @@ enum Walk {
     Make,
 }
 
+/// How many times [`open_in_root`] tries an open the kernel refuses with
+/// `EAGAIN`. A race lasts as long as one rename or mount, so a few tries are
+/// enough, and the bound keeps a host that renames without pause from holding
+/// install forever.
+const OPEN_TRIES: usize = 64;
+
+/// Opens `path` under `root`, resolved as if `root` were `/`. The kernel
+/// refuses such an open with `EAGAIN` where a rename or a mount anywhere on the
+/// host raced a `..` in the path, since it cannot then be sure that the `..`
+/// stayed under the root. Such an open is tried again, up to [`OPEN_TRIES`]
+/// times.
+fn open_in_root(root: &OwnedFd, path: &Path, flags: OFlags) -> Result<OwnedFd, Errno> {
+    let mut tries = 1;
+    loop {
+        match openat2(root, path, flags, Mode::empty(), ResolveFlags::IN_ROOT) {
+            Err(Errno::AGAIN) if tries < OPEN_TRIES => tries += 1,
+            opened => return opened,
+        }
+    }
+}
+
 /// Opens the directory `path` under `root`, resolved as if `root` were `/`,
 /// so that no link and no `..` leads out of it however the path changes
 /// meanwhile. A directory made is given the mode `0755`, whatever the umask.
 fn directory(root: &OwnedFd, path: &Path, walk: Walk) -> io::Result<Option<OwnedFd>> {
     let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
     let mut walked = PathBuf::new();
-    let mut opened = openat2(root, ".", flags, Mode::empty(), ResolveFlags::IN_ROOT)?;
+    let mut opened = open_in_root(root, Path::new("."), flags)?;
     for component in path {
         walked.push(component);
-        opened = match openat2(root, &walked, flags, Mode::empty(), ResolveFlags::IN_ROOT) {
+        opened = match open_in_root(root, &walked, flags) {
             Ok(next) => next,
             Err(Errno::NOENT)
                 if walk != Walk::Find
@@ -682,7 +701,7 @@ fn directory(root: &OwnedFd, path: &Path, walk: Walk) -> io::Result<Option<Owned
             Err(Errno::NOENT) if walk == Walk::Make => {
                 mkdirat(&opened, component, Mode::from_raw_mode(0o755))?;
                 File::from(opened.try_clone()?).sync_all()?;
-                let made = openat2(root, &walked, flags, Mode::empty(), ResolveFlags::IN_ROOT)?;
+                let made = open_in_root(root, &walked, flags)?;
                 fchmod(&made, Mode::from_raw_mode(0o755))?;
                 made
             }
@@ -819,12 +838,10 @@ fn resolved(root: &OwnedFd, path: &Path) -> io::Result<PathBuf> {
         } else {
             prefix
         };
-        let opened = match openat2(
+        let opened = match open_in_root(
             root,
             &prefix,
             OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
-            Mode::empty(),
-            ResolveFlags::IN_ROOT,
         ) {
             Ok(opened) => opened,
             Err(Errno::NOENT) => continue,
