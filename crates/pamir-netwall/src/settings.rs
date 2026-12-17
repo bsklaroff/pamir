@@ -6,6 +6,7 @@
 use std::{
     error::Error,
     fmt::{self, Display, Formatter, Write},
+    ops::RangeInclusive,
     str::FromStr,
 };
 
@@ -19,6 +20,9 @@ pub const SETTINGS_PATH: &str = "etc/pamir/pamird.conf";
 /// so no list of names reads as it.
 const DEFAULT_ROUTES: &str = "default";
 
+/// The host ids in a block of an [`IdRange`].
+const ID_BLOCK: u32 = 65_536;
+
 /// pamird's settings for the node. Each depends on the machine, so install
 /// chooses it there, and no other node shares it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,6 +32,10 @@ pub struct Settings {
     pub range: Range,
     /// The devices through which a pod's packets may leave the host.
     pub uplinks: Uplinks,
+    /// The host's user and group ids into which the pods' ids map. It is
+    /// unset where the file names no id range, and pamird then uses
+    /// [`IdRange::DEFAULT`].
+    pub id_range: Option<IdRange>,
 }
 
 impl Default for Settings {
@@ -35,11 +43,18 @@ impl Default for Settings {
         Settings {
             range: Range::DEFAULT,
             uplinks: Uplinks::DefaultRoutes,
+            id_range: None,
         }
     }
 }
 
 impl Settings {
+    /// The id range in force: the file's, or the default where it names
+    /// none.
+    pub fn id_range_in_force(&self) -> IdRange {
+        self.id_range.unwrap_or(IdRange::DEFAULT)
+    }
+
     /// The settings as the file's text, every key written out so that a
     /// person reading the file sees each value in force.
     pub fn to_text(&self) -> String {
@@ -49,6 +64,7 @@ impl Settings {
         );
         let _ = writeln!(text, "range = {}", self.range);
         let _ = writeln!(text, "uplinks = {}", self.uplinks);
+        let _ = writeln!(text, "id_range = {}", self.id_range_in_force());
         text
     }
 }
@@ -83,6 +99,7 @@ impl FromStr for Settings {
                         .map_err(|error| refuse(LineError::Range(error)))?;
                 }
                 "uplinks" => settings.uplinks = value.parse().map_err(refuse)?,
+                "id_range" => settings.id_range = Some(value.parse().map_err(refuse)?),
                 _ => return Err(refuse(LineError::Unknown(key.to_owned()))),
             }
             seen.push(key);
@@ -138,6 +155,92 @@ impl FromStr for Uplinks {
         names.sort();
         Ok(Uplinks::Named(names))
     }
+}
+
+/// The host's user and group ids into which the pods' ids map. The host's ids
+/// divide into blocks of 65,536, numbered from 0, and block `n` begins at the
+/// id `n * 65536`. The pods of a namespace map their ids into one block, so
+/// the range is a run of whole blocks. Its text is the first and the last id,
+/// in decimal, joined by `-`. It holds neither 0, root's id, nor 4294967295,
+/// the id that means no id.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct IdRange {
+    first: u32,
+    last: u32,
+}
+
+impl IdRange {
+    /// The id range a node has unless its settings name another: 256 blocks,
+    /// far above the ids that distributions give accounts and subordinate
+    /// ranges. SSSD gives the users of a directory service, such as Active
+    /// Directory, ids up to 2000199999 by default. No file that install reads
+    /// names those ids, so the default range is above them too.
+    pub const DEFAULT: IdRange = IdRange {
+        first: 0x7e00_0000,
+        last: 0x7eff_ffff,
+    };
+
+    /// The range's first id.
+    pub fn first(self) -> u32 {
+        self.first
+    }
+
+    /// The range's last id.
+    pub fn last(self) -> u32 {
+        self.last
+    }
+
+    /// The numbers of the range's blocks.
+    pub fn blocks(self) -> RangeInclusive<u32> {
+        self.first / ID_BLOCK..=self.last / ID_BLOCK
+    }
+
+    /// Whether the range holds the host id `id`.
+    pub fn holds(self, id: u32) -> bool {
+        (self.first..=self.last).contains(&id)
+    }
+}
+
+impl Display for IdRange {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}-{}", self.first, self.last)
+    }
+}
+
+impl FromStr for IdRange {
+    type Err = LineError;
+
+    fn from_str(text: &str) -> Result<IdRange, LineError> {
+        let text = text.trim();
+        let Some((first, last)) = text
+            .split_once('-')
+            .and_then(|(first, last)| Some((decimal(first)?, decimal(last)?)))
+        else {
+            return Err(LineError::IdRange(text.to_owned()));
+        };
+        if first > last {
+            return Err(LineError::IdRangeBackward { first, last });
+        }
+        if first == 0 {
+            return Err(LineError::IdRangeRoot { last });
+        }
+        if last == u32::MAX {
+            return Err(LineError::IdRangeNoId { first });
+        }
+        if first % ID_BLOCK != 0 || last % ID_BLOCK != ID_BLOCK - 1 {
+            return Err(LineError::IdRangeBlocks { first, last });
+        }
+        Ok(IdRange { first, last })
+    }
+}
+
+/// The id that `text` is in decimal, where it is one. A sign or a space is
+/// refused, though Rust's parser takes a `+`.
+pub(crate) fn decimal(text: &str) -> Option<u32> {
+    if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok()
 }
 
 /// A network device's name: 1 to 15 letters, digits, `.`, `_`, `@`, and
@@ -217,6 +320,32 @@ pub enum LineError {
     Device(String),
     /// A device is named twice.
     DeviceTwice(String),
+    /// The text is not two ids joined by `-`.
+    IdRange(String),
+    /// The id range's first id is above its last.
+    IdRangeBackward {
+        /// The range's first id.
+        first: u32,
+        /// The range's last id.
+        last: u32,
+    },
+    /// The id range holds 0, root's id.
+    IdRangeRoot {
+        /// The range's last id.
+        last: u32,
+    },
+    /// The id range holds 4294967295, the id that means no id.
+    IdRangeNoId {
+        /// The range's first id.
+        first: u32,
+    },
+    /// The id range does not begin and end where a block of 65,536 ids does.
+    IdRangeBlocks {
+        /// The range's first id.
+        first: u32,
+        /// The range's last id.
+        last: u32,
+    },
 }
 
 impl Display for LineError {
@@ -225,7 +354,7 @@ impl Display for LineError {
             LineError::NoEquals => formatter.write_str("not `key = value`"),
             LineError::Unknown(key) => write!(
                 formatter,
-                "`{key}` is not a setting: the settings are `range` and `uplinks`"
+                "`{key}` is not a setting: the settings are `range`, `uplinks`, and `id_range`"
             ),
             LineError::Twice(key) => write!(formatter, "`{key}` is given twice"),
             LineError::Range(error) => write!(formatter, "{error}"),
@@ -236,6 +365,26 @@ impl Display for LineError {
                  every device of a default route"
             ),
             LineError::DeviceTwice(name) => write!(formatter, "`{name}` is named twice"),
+            LineError::IdRange(text) => write!(
+                formatter,
+                "`{text}` is not an id range: the first and the last id, in decimal, joined by `-`"
+            ),
+            LineError::IdRangeBackward { first, last } => write!(
+                formatter,
+                "the id range {first}-{last} ends before it begins"
+            ),
+            LineError::IdRangeRoot { last } => {
+                write!(formatter, "the id range 0-{last} holds 0, root's id")
+            }
+            LineError::IdRangeNoId { first } => write!(
+                formatter,
+                "the id range {first}-4294967295 holds 4294967295, the id that means no id"
+            ),
+            LineError::IdRangeBlocks { first, last } => write!(
+                formatter,
+                "the id range {first}-{last} is not whole blocks of 65,536 ids, each beginning at \
+                 a multiple of 65,536"
+            ),
         }
     }
 }

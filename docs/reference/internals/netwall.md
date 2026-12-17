@@ -167,7 +167,7 @@ and gives a block up once the block's last pod has ended and the tables are appl
 opening for every pod of a namespace then takes one entry in `opened` for each of the namespace's
 blocks, rather than one for each pod, so the tables stay short.
 
-A pod's start makes its veth, named `pmr` and twelve hex digits of a hash of its namespace and id,
+A pod's start makes its veth, named `pmr` and twelve hex digits of a hash of its namespace and name,
 with a default route to the netwall's end. A pod's end removes the veth, then deletes the connection
 records of the pod's address, so a late reply to the dead pod reaches no pod given the address
 later. The veth goes first, since records deleted while it stands come back as packets arrive.

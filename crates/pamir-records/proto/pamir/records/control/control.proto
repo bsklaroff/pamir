@@ -1,16 +1,108 @@
-// The control role's records: what pamird's control role keeps in
-// `/var/lib/pamir/control`. `Record` names every kind of record, and each record
-// is kept as its kind's message, in protobuf, under its key. A change follows
-// protobuf's rules: a field is added under a new number, a removed field's
-// number and name are reserved, and a field's type never changes. A change
-// that the last migration's builds could not read whole needs a new migration
+// The records that pamird's control role keeps in `/var/lib/pamir/control`.
+// They hold what callers have requested, and the last status each worker
+// reported. `Record` lists every kind of record. A message in this file is the
+// control role's alone. A message that passes between the roles is in the
+// shared package.
+//
+// Each record is stored as its kind's message, in protobuf's encoding, under
+// its key. A new field takes a new number, a removed field's number and name
+// are reserved, and a field's type never changes. A change that an older
+// pamird could not read in full needs a new migration
 // (`pamir-dev new-migration control`).
 syntax = "proto3";
 
 package pamir.records.control;
 
-// Every kind of record the control role keeps, as one field each: the field's
-// name is the kind's, and its type is the kind's message. A kind added is a
-// field under a new number, and a kind removed has its number and name
-// reserved. The role keeps no kind yet.
-message Record {}
+import "pamir/records/shared/config.proto";
+import "pamir/records/shared/pod.proto";
+import "pamir/records/shared/status.proto";
+
+// Every kind of record the control role stores. Each field is one kind: the
+// field's name is the kind's name, and its type is the message that holds a
+// record of the kind. To add a kind, add a field under a new number. To
+// remove one, reserve its number and its name.
+message Record {
+  // A namespace's section of Pamir's config. Its key is the namespace's
+  // name.
+  Namespace namespace = 1;
+  // The part of Pamir's config that belongs to no single namespace, as the
+  // admin socket sent it. There is one, and its key is `worker`.
+  pamir.records.shared.WorkerConfig worker_config = 2;
+  // A pod as its caller requested it, without its spec. Its key is
+  // `<namespace>.<name>`.
+  pamir.records.shared.Pod pod = 3;
+  // A pod's current spec, with every default filled in. The control role
+  // fills it in when it accepts the spec. Its key is the spec's id.
+  pamir.records.shared.PodSpec pod_spec = 4;
+  // The last status the worker reported for a pod. Its key is the pod's id.
+  pamir.records.shared.PodStatus pod_status = 5;
+  // The last status the worker reported for itself. There is one, and its
+  // key is `worker`.
+  pamir.records.shared.WorkerStatus worker_status = 6;
+  // The last status a worker reported for a namespace's config. Its key is
+  // the namespace's name.
+  pamir.records.shared.NamespaceStatus namespace_status = 7;
+}
+
+// A namespace's section of Pamir's config. It holds the part that is sent to
+// workers, and the settings that only the control role uses.
+message Namespace {
+  // The part of the namespace's config that is sent to workers, as the admin
+  // socket sent it. It holds the namespace's name, id, and generation.
+  pamir.records.shared.NamespaceConfig namespace_config = 1;
+  // The limits that the control role checks a tenant pod's spec against.
+  TenantLimits tenant_limits = 2;
+  // The host group that may open the namespace's socket on the host. If it
+  // is empty, the namespace has no socket on the host.
+  string host_group = 3;
+  // The public keys that verify the tokens for the namespace's registry.
+  repeated RegistryKey registry_keys = 4;
+  // The limits on what the namespace's registry stores.
+  RegistryLimits registry_limits = 5;
+}
+
+// The limits on a namespace's tenant pods. The control role refuses a tenant
+// pod's spec that exceeds one. A size limit that is unset does not limit
+// anything, and neither does a root size limit of 0. The limits on memory,
+// swap, and root size are also the defaults for a pod that gives none. Two more
+// tenant limits, the host path prefixes and the connection limit, are in the
+// namespace's `NamespaceConfig`, because workers are sent them too.
+message TenantLimits {
+  // The containerd runtime handlers that a tenant pod may use.
+  repeated string runtimes = 1;
+  // The networks that a tenant pod may use.
+  repeated pamir.records.shared.NetworkMode network_modes = 2;
+  // The Linux capabilities that a container of a tenant pod may add.
+  repeated string capabilities = 3;
+  // The largest root filesystem a container may have under gVisor, in bytes.
+  optional uint64 gvisor_root_size_bytes = 4;
+  // The largest root filesystem a container may have under runc, in bytes.
+  optional uint64 runc_root_size_bytes = 5;
+  // The largest scratch mount a container may have, in bytes.
+  optional uint64 scratch_size_bytes = 6;
+  // The most memory a tenant pod may have, in bytes. A limit of 0 is
+  // refused.
+  optional uint64 memory_bytes = 7;
+  // The most swap a tenant pod may have, in bytes.
+  optional uint64 swap_bytes = 8;
+}
+
+// A public key that verifies the tokens for a namespace's registry.
+message RegistryKey {
+  // The key's id. A token names the key that signed it by this id.
+  string id = 1;
+  // The public key.
+  string public_key = 2;
+}
+
+// The limits on what a namespace's registry stores. A limit that is unset
+// does not limit anything.
+message RegistryLimits {
+  // The largest single push, in bytes.
+  optional uint64 push_bytes = 1;
+  // The most one repository may hold, in bytes.
+  optional uint64 repository_bytes = 2;
+  // The most all of the namespace's repositories may hold together, in
+  // bytes.
+  optional uint64 namespace_bytes = 3;
+}

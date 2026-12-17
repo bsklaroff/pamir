@@ -1,0 +1,457 @@
+// Pods, their specs, and their runs. Both of pamird's roles store these
+// messages as records, and the worker API sends them between the roles
+// unchanged.
+//
+// A change to one of these messages needs a migration in each role whose
+// records hold it.
+syntax = "proto3";
+
+package pamir.records.shared;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// A pod as its caller requested it, without its spec. Both roles store it
+// as a record. The control role creates it and sends it to the pod's
+// worker, and the worker stores the copy it was sent.
+message Pod {
+  // The pod's namespace.
+  string namespace = 1;
+  // The pod's name, chosen by the caller that started it. It is unique in
+  // the namespace for as long as the pod exists.
+  string name = 2;
+  // The pod's id, a UUID that the control role generates when it creates the
+  // pod. It tells this pod apart from an earlier pod with the same name.
+  string id = 3;
+  // Whether the pod is an operator pod or a tenant pod. It is set by the
+  // socket the pod was started through, and never changes.
+  Manager manager = 4;
+  // The pod's generation, which starts at 1 and rises with each restart that a
+  // caller requests. If a worker reports a higher generation, it rises above
+  // that one. A worker acts on each generation once, so a request that
+  // arrives twice starts one run.
+  uint64 generation = 5;
+  // The id of the pod's current spec.
+  string spec_id = 6;
+  // Whether the pod should be running. A stop sets it to stopped, and a
+  // restart sets it back to running.
+  DesiredState desired_state = 7;
+  // The time the control role created the pod.
+  google.protobuf.Timestamp created_at = 8;
+}
+
+// Whether a pod should be running.
+enum DesiredState {
+  // No value was given. A record with this value is refused.
+  DESIRED_STATE_UNSPECIFIED = 0;
+  // The pod should run, and is restarted as its restart policy says.
+  DESIRED_STATE_RUNNING = 1;
+  // The pod should have no run in progress.
+  DESIRED_STATE_STOPPED = 2;
+  // The pod is being removed. Each role stores this value from the time it is
+  // asked to remove the pod until the pod is gone. For the worker, the pod is
+  // gone once everything it had is taken down. For the control role, it is
+  // gone once the worker says so. The control role never sends this value. It
+  // sends the pod's removal instead.
+  DESIRED_STATE_REMOVED = 3;
+}
+
+// One run of a pod: its containers started together, from start to exit. A
+// worker stores every run as a record. The control role keeps only the
+// latest run of each pod, inside the pod's status. A run belongs to its pod,
+// and is removed when the pod is.
+message PodRun {
+  // The run's number. A worker takes it from a counter for the whole worker,
+  // so no two runs on a worker share a number, and a later run of a pod has
+  // a higher number.
+  uint64 number = 1;
+  // The id of the run's pod.
+  string pod_id = 2;
+  // The pod's generation when the run started.
+  uint64 generation = 3;
+  // The id of the run's spec.
+  string spec_id = 4;
+  // The run's state.
+  PodRunState state = 5;
+  // The time the run was created, before any of its containers started.
+  google.protobuf.Timestamp began_at = 6;
+  // The time all of the caller's containers were running.
+  google.protobuf.Timestamp running_at = 7;
+  // The time the run ended.
+  google.protobuf.Timestamp ended_at = 8;
+  // The reason the run ended, as one word, such as `stopped`, `replaced`, or
+  // `no-ids`. It is empty until the run ends. New reasons may be added, so a
+  // reader passes on a word it does not recognize.
+  string end_reason = 9;
+  // A sentence that explains the end reason in more detail, such as the
+  // error that the relay or containerd reported.
+  string end_message = 10;
+  // The version of the wire format that the run's netshim uses. It is unset
+  // for a pod that has no netshim.
+  optional uint32 netshim_wire_format = 11;
+  // The pair of addresses the run holds, for a pod on the `internet`
+  // network. It is unset once the pair has been released.
+  AddressPair address = 12;
+  // The run's containers, including netshim.
+  repeated PodRunContainer containers = 13;
+  // The number of the block of host ids that the run's ids map into. It is
+  // the block that the run's namespace held when the run began. It is unset
+  // for a pod that sets `host_users`.
+  optional uint32 id_block = 14;
+}
+
+// The pair of addresses that a run of an `internet` pod holds.
+message AddressPair {
+  // The number of the pair's address block.
+  uint32 block = 1;
+  // The pair's position in that block.
+  uint32 pair = 2;
+}
+
+// The state of a run.
+enum PodRunState {
+  // No value was given. A worker never stores it.
+  POD_RUN_STATE_UNSPECIFIED = 0;
+  // The run's record is stored, and its containers are not all running yet.
+  POD_RUN_STATE_STARTING = 1;
+  // All of the caller's containers are running.
+  POD_RUN_STATE_RUNNING = 2;
+  // The run has ended.
+  POD_RUN_STATE_ENDED = 3;
+}
+
+// The state of one container in a run.
+message PodRunContainer {
+  // The container's name. Pamir's own container is named `netshim`.
+  string name = 1;
+  // The container's state.
+  PodRunContainerState state = 2;
+  // The number of times the container has been started in this run. It is 1
+  // for most containers. Under runc, Pamir restarts a netshim that exits, so
+  // the count for netshim can be higher.
+  uint32 starts = 3;
+  // The time the container last started.
+  google.protobuf.Timestamp started_at = 4;
+  // The time the container exited. A container that was running when its run
+  // ended has the time the run ended.
+  google.protobuf.Timestamp exited_at = 5;
+  // The container's exit status. It is unset until the container exits, and
+  // stays unset for a container whose exit the worker did not see, such as
+  // one that a restart of the machine ended.
+  optional uint32 exit_status = 6;
+  // Whether the kernel killed the container because its pod ran out of
+  // memory.
+  bool out_of_memory = 7;
+  // The filesystem project id that limits the size of the container's root
+  // filesystem. It is set only for a runc container that has a size limit.
+  optional uint32 project_id = 8;
+}
+
+// The state of a container in a run.
+enum PodRunContainerState {
+  // No value was given. A worker never stores it.
+  POD_RUN_CONTAINER_STATE_UNSPECIFIED = 0;
+  // The container has been created and has not started.
+  POD_RUN_CONTAINER_STATE_CREATED = 1;
+  // The container is running.
+  POD_RUN_CONTAINER_STATE_RUNNING = 2;
+  // The container has exited.
+  POD_RUN_CONTAINER_STATE_EXITED = 3;
+}
+
+// A pod's spec: what the pod consists of, and how it runs. The control role
+// fills in every default when it accepts a spec, and both roles store the spec
+// filled in, as a record. A restart with a new spec creates a new record. The
+// control role then removes the record of the spec before it, and the worker
+// keeps that record for as long as it keeps a run that ran the spec. A spec
+// belongs to its pod, and is removed when the pod is.
+message PodSpec {
+  // The spec's id, a UUID that the control role generates when it stores the
+  // spec. A pod and a run each refer to their spec by this id. Pamir sets
+  // it, and refuses a spec in which a caller set it.
+  string id = 1;
+  // The id of the spec's pod. Pamir sets it, and refuses a spec in which a
+  // caller set it.
+  string pod_id = 2;
+  // The pod's labels. A caller list can admit pods by their labels.
+  map<string, string> labels = 3;
+  // The name of the containerd runtime handler that runs the pod.
+  string runtime = 4;
+  // The pod's network. It defaults to none.
+  NetworkMode network = 5;
+  // The listener that receives every TCP connection the pod's containers
+  // open. It is unset for a pod that has no egress proxy.
+  PodListener egress_proxy = 6;
+  // The sockets the pod serves to other pods.
+  repeated Listener listeners = 7;
+  // The pod's upstreams: the sockets through which its programs reach
+  // other pods and the namespace's own sockets.
+  repeated Upstream upstreams = 8;
+  // The pod's containers. A spec has at least one. Pamir adds netshim
+  // itself, so netshim is not listed here.
+  repeated Container containers = 9;
+  // The pod's resource limits.
+  PodResources resources = 10;
+  // Whether Pamir restarts the pod by itself. A spec must set it.
+  RestartPolicy restart = 11;
+  // Whether Pamir removes the pod when it ends. The pod's records, its
+  // output, and its name are then released as soon as its run ends. It is
+  // refused for a pod that restarts by itself, which has no such end.
+  bool auto_remove = 12;
+  // The time a container has to exit after Pamir sends it SIGTERM, before
+  // Pamir kills it. It defaults to ten seconds.
+  google.protobuf.Duration stop_grace_period = 13;
+  // Whether the pod runs without a user namespace. Each id in the pod is
+  // then the same id on the host, so root in the pod is root on the host.
+  // Only an operator pod may set it.
+  bool host_users = 14;
+  // Whether the pod's containers share the host's process namespace. Only an
+  // operator pod may set it.
+  bool host_pid = 15;
+}
+
+// A pod's resource limits.
+message PodResources {
+  // The most memory the pod may use, in bytes. The kernel kills the whole
+  // pod when it uses more. It defaults to the namespace's memory limit. A
+  // limit of 0 is refused.
+  optional uint64 memory_limit_bytes = 1;
+  // The most swap the pod may use, in bytes. A value of 0 allows no swap. It
+  // defaults to the namespace's swap limit.
+  optional uint64 swap_limit_bytes = 2;
+  // The most processes the pod may have. When the pod is at the limit, a
+  // fork fails and the pod keeps running. A limit of 0 is refused.
+  optional uint64 process_limit = 3;
+}
+
+// A pod's network.
+enum NetworkMode {
+  // No value was given. The control role fills it in as none.
+  NETWORK_MODE_UNSPECIFIED = 0;
+  // The pod has a loopback interface and nothing else.
+  NETWORK_MODE_NONE = 1;
+  // The pod has one interface to the internet, behind the netwall.
+  NETWORK_MODE_INTERNET = 2;
+}
+
+// Whether Pamir restarts a pod by itself.
+enum RestartPolicy {
+  // No value was given. A spec with this value is refused.
+  RESTART_POLICY_UNSPECIFIED = 0;
+  // Pamir starts a new run whenever a container exits, and after the host
+  // reboots, unless the pod is stopped.
+  RESTART_POLICY_ALWAYS = 1;
+  // Pamir starts one run for each start or restart that a caller requests.
+  RESTART_POLICY_NEVER = 2;
+}
+
+// Whether a pod is an operator pod or a tenant pod.
+enum Manager {
+  // No value was given. A record with this value is refused.
+  MANAGER_UNSPECIFIED = 0;
+  // An operator pod, started through the admin socket. It is not held to its
+  // namespace's limits, but it takes the limits on memory, swap, and the size
+  // of a root filesystem as its defaults.
+  MANAGER_OPERATOR = 1;
+  // A tenant pod. It is held to its namespace's limits.
+  MANAGER_TENANT = 2;
+}
+
+// One container of a pod.
+message Container {
+  // The container's name. The name `netshim` is reserved.
+  string name = 1;
+  // The digest of the container's image.
+  string image = 2;
+  // The command to run. If it is empty, the image's command is used.
+  repeated string command = 3;
+  // The command's arguments. If it is empty, the image's arguments are used.
+  repeated string arguments = 4;
+  // Environment variables. Each is added to the image's variables, and
+  // replaces one with the same name.
+  map<string, string> environment = 5;
+  // The command's working directory. If it is empty, the image's working
+  // directory is used.
+  string working_directory = 6;
+  // The user and group the command runs as. If it is unset, the image's user
+  // is used.
+  ContainerUser user = 7;
+  // The host paths and scratch space mounted into the container.
+  repeated Mount mounts = 8;
+  // Whether the pod's shared directory, `/run/pod`, is mounted into the
+  // container.
+  bool mounts_pod_directory = 9;
+  // The most the container may write to its root filesystem, outside its
+  // mounts, in bytes. It defaults to the namespace's limit for the pod's
+  // runtime. A size of 0 means no limit. A tenant pod may set 0 only if its
+  // namespace has no limit either.
+  optional uint64 root_size_bytes = 10;
+  // The container's limit on open files. It defaults to a soft limit of
+  // 1,024 and a hard limit of 524,288.
+  FileLimit file_limit = 11;
+  // Linux capabilities that the container has in addition to the default
+  // set.
+  repeated string added_capabilities = 12;
+  // Whether the container has every capability and every device. Only an
+  // operator pod may set it.
+  bool privileged = 13;
+  // Whether a runc container runs without Pamir's seccomp filter. Only an
+  // operator pod may set it.
+  bool seccomp_unconfined = 14;
+  // Whether a program in the container can gain privileges, for example by
+  // running a setuid binary. Only an operator pod may set it.
+  bool allow_privilege_escalation = 15;
+}
+
+// The user and group that a container's command runs as. Both are ids inside
+// the pod, not on the host.
+message ContainerUser {
+  // The user id. A spec must set it, since an id of 0 is root.
+  optional uint32 uid = 1;
+  // The group id. A spec must set it, since an id of 0 is root's group.
+  optional uint32 gid = 2;
+}
+
+// A container's limit on open files.
+message FileLimit {
+  // The soft limit. A program can raise it as far as the hard limit. A limit
+  // of 0 is refused.
+  uint64 soft = 1;
+  // The hard limit.
+  uint64 hard = 2;
+}
+
+// One mount in a container.
+message Mount {
+  // The path of the mount inside the container.
+  string destination = 1;
+  // Whether the mount is read-only in the container.
+  bool read_only = 2;
+  // The source of the mount.
+  oneof source {
+    // A directory on the host.
+    HostPath host_path = 3;
+    // Empty scratch space of a fixed size.
+    Scratch scratch = 4;
+  }
+}
+
+// A directory on the host that is mounted into a container.
+message HostPath {
+  // The directory's path on the host.
+  string path = 1;
+  // Whether a mount made later on one side appears on the other.
+  MountPropagation propagation = 2;
+}
+
+// Whether a mount made later under a host path, on the host or in the
+// container, appears on the other side.
+enum MountPropagation {
+  // No value was given. It is treated as none.
+  MOUNT_PROPAGATION_UNSPECIFIED = 0;
+  // A later mount appears on neither side.
+  MOUNT_PROPAGATION_NONE = 1;
+  // A later mount on the host appears in the container.
+  MOUNT_PROPAGATION_FROM_HOST = 2;
+  // A later mount on either side appears on the other. It is allowed only
+  // for a privileged container of an operator pod that sets `host_users` and
+  // does not run under gVisor.
+  MOUNT_PROPAGATION_BOTH = 3;
+}
+
+// Empty scratch space that is mounted into a container.
+message Scratch {
+  // The size of the scratch space, in bytes. A size of 0 is refused.
+  uint64 size_bytes = 1;
+}
+
+// A socket that a pod serves to other pods, and the pods that may connect to
+// it.
+message Listener {
+  // The listener's name.
+  string name = 1;
+  // The way the pod's program accepts connections.
+  oneof form {
+    // The program listens on a socket file in `/run/pod`. Each connection
+    // begins with a stamp that names the calling pod.
+    PathListener path = 2;
+    // The program listens on this loopback port. netshim connects to the
+    // port for each connection, and no stamp is sent.
+    uint32 port = 3;
+  }
+  // The pods that may connect to the listener.
+  repeated Caller callers = 4;
+}
+
+// A listener that the pod's program serves on a socket file in `/run/pod`.
+message PathListener {}
+
+// One entry in a caller list. A caller list names the pods that may connect
+// to a socket.
+message Caller {
+  // Whether the entry admits operator pods or tenant pods.
+  Manager manager = 1;
+  // The pods of that kind that the entry admits.
+  oneof who {
+    // The one pod with this name.
+    string pod = 2;
+    // Every pod that has all of these labels.
+    LabelSet labels = 3;
+  }
+}
+
+// A set of labels. A pod matches the set if it has every label in it.
+message LabelSet {
+  // The labels. The set has at least one.
+  map<string, string> labels = 1;
+}
+
+// A socket through which a pod's programs reach another pod's listener, or
+// one of the namespace's own sockets.
+message Upstream {
+  // The upstream's name. Its socket file or directory in `/run/pod` has the
+  // same name.
+  string name = 1;
+  // The destination of a connection to the upstream.
+  oneof to {
+    // One listener of one pod.
+    PodListener pod_listener = 2;
+    // Every listener with this name whose caller list admits the pod.
+    string listeners_named = 3;
+    // The namespace's management API or its registry.
+    NamespaceSocket namespace_socket = 4;
+  }
+  // The owner and permissions of each socket file that netshim creates for
+  // the upstream. It defaults to root, and to the permissions 0600.
+  SocketFile file = 5;
+}
+
+// A listener of a pod in the same namespace.
+message PodListener {
+  // The pod's name.
+  string pod = 1;
+  // The listener's name.
+  string listener = 2;
+}
+
+// A socket that a namespace itself serves.
+enum NamespaceSocket {
+  // No value was given. A record with this value is refused.
+  NAMESPACE_SOCKET_UNSPECIFIED = 0;
+  // The namespace's management API.
+  NAMESPACE_SOCKET_API = 1;
+  // The namespace's registry.
+  NAMESPACE_SOCKET_REGISTRY = 2;
+}
+
+// The owner and permissions of an upstream's socket files. The ids are ids
+// inside the pod.
+message SocketFile {
+  // The user id that owns each file. It defaults to root.
+  uint32 uid = 1;
+  // The group id that owns each file. It defaults to root's group.
+  uint32 gid = 2;
+  // The permission bits of each file. It defaults to 0600. A value of 0 is
+  // refused, since it lets no user but root connect.
+  optional uint32 mode = 3;
+}

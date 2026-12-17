@@ -58,9 +58,9 @@ pub enum Manager {
 }
 
 /// An entry of a caller list: a kind of pod, and then one pod of that kind by
-/// its id, or every pod of that kind that carries a set of labels. The kind is
-/// part of the entry so that no tenant pod is taken for an operator pod,
-/// whatever its id or its labels.
+/// its name, or every pod of that kind that carries a set of labels. The kind
+/// is part of the entry so that no tenant pod is taken for an operator pod,
+/// whatever its name or its labels.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Caller {
     manager: Manager,

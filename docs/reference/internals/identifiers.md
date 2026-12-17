@@ -1,8 +1,8 @@
 # Identifiers
 
-The `pamir-identifiers` crate defines a type for each kind of name that comes from users. It also
-holds the socket names and ports that Pamir reserves inside a pod. It has no modules: its types and
-constants are at its root.
+The `pamir-identifiers` crate defines a type for each kind of name that comes from users, and a
+type for a path on the host. It also holds the socket names and ports that Pamir reserves
+inside a pod. It has no modules: its types and constants are at its root.
 
 ## Naming rules
 
@@ -15,7 +15,7 @@ name also has no two hyphens in a row, as containerd refuses a namespace with `-
 | Type | Names | At most | Reserved for Pamir |
 |---|---|---|---|
 | `Namespace` | a namespace | 63 | |
-| `PodName` | a dynamic pod's id, or a static pod's name | 63 | |
+| `PodName` | a pod | 63 | |
 | `ContainerName` | a container of a pod | 63 | `netshim` |
 | `SocketName` | a listener, or an upstream | 29 | `ingress`, `egress` |
 | `Hostname` | a name a program looked up, as labels joined by dots | 253 | |
@@ -23,6 +23,19 @@ name also has no two hyphens in a row, as containerd refuses a namespace with `-
 A program opens `/run/pod/<upstream>/<pod>.sock`. A unix socket's path holds 107 bytes, and an
 upstream of 29 with a pod of 63 fills it exactly. The shorter limit is on the socket's name because
 a person chooses it, while a pod's name is usually generated.
+
+## Host paths
+
+`HostPath` is the type of a path on the host that comes from outside Pamir's code, such as a pod's
+host path mount, or a directory that a namespace's pods may mount from.
+
+A host path is absolute, is UTF-8 with no NUL, and is at most 4,095 bytes long, as Linux allows.
+None of its parts is empty, `.`, or `..`, and only `/` itself ends in a slash. So there is only one
+way to write each path, and no path can climb out of a directory it begins with.
+
+`HostPath::starts_with` tells whether one path is inside another. It compares whole parts, so
+`/srv/shop/data` is inside `/srv/shop`, and `/srv/shopping` is not. It does not follow symbolic
+links. The code that opens a path has to refuse a link that leads elsewhere.
 
 ## Reserved names and ports
 

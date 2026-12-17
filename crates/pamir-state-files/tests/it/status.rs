@@ -319,9 +319,9 @@ fn the_machines_status_as_bytes() -> Result<(), Box<dyn Error>> {
     "#);
     assert_eq!(Machine::read(&bytes, &asked)?, Some(bound));
 
-    // 1,801 ports is the most a machine's file of them holds.
-    assert_snapshot!(format!("{:?}", published(1..=1802)?.write()), @"Err(Length { length: 262256, maximum: 262144 })");
-    let fullest = published(1..=1801)?;
+    // 7,187 ports is the most a machine's file of them holds.
+    assert_snapshot!(format!("{:?}", published(1..=7188)?.write()), @"Err(Length { length: 1048612, maximum: 1048576 })");
+    let fullest = published(1..=7187)?;
     let reason = Reason::new("the address is in use".to_owned())?;
     let answer = Machine::new(
         MachineDigest::of(&fullest.write()?),
@@ -344,11 +344,11 @@ fn the_machines_status_as_bytes() -> Result<(), Box<dyn Error>> {
             fullest.write()?.len(),
             answer_bytes.len()
         ),
-        @"1801 ports: the file 262110 bytes, its answer 184529 bytes"
+        @"7187 ports: the file 1048466 bytes, its answer 739287 bytes"
     );
 
     let long = Reason::new("a".repeat(1000))?;
-    let too_long = (1..=300)
+    let too_long = (1..=4300)
         .map(|port| {
             Ok(Unbound {
                 address: Ipv4Addr::LOCALHOST,
@@ -357,7 +357,7 @@ fn the_machines_status_as_bytes() -> Result<(), Box<dyn Error>> {
             })
         })
         .collect::<Result<_, Box<dyn Error>>>()?;
-    assert_snapshot!(format!("{:?}", Machine::new(digest, too_long)?.write()), @"Err(Length { length: 324325, maximum: 262144 })");
+    assert_snapshot!(format!("{:?}", Machine::new(digest, too_long)?.write()), @"Err(Length { length: 4651626, maximum: 4194304 })");
     Ok(())
 }
 
@@ -474,7 +474,7 @@ fn machines_statuses_the_reader_refuses() -> Result<(), Box<dyn Error>> {
     a port the machine's file does not publish: Err(Refused { run_number: None, reason: "the status answers for 127.0.0.1:81, and the machine's file does not publish that port" })
     that port, in an answer to another file: Ok(None)
     that port, in an answer to no file pamird wrote: Ok(None)
-    more than a status may be: Err(Malformed { reason: "the file is 262451 bytes, and a file of its kind is at most 262144" })
+    more than a status may be: Err(Malformed { reason: "the file is 4194611 bytes, and a file of its kind is at most 4194304" })
     "#);
 
     cut_at_every_length(&bytes, read)?;

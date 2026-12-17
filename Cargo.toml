@@ -24,6 +24,7 @@ insta-cmd = "0.7.0"
 libc = "0.2.191"
 pamir-containerd = { path = "crates/pamir-containerd" }
 pamir-containerd-fake = { path = "crates/pamir-containerd-fake" }
+pamir-control = { path = "crates/pamir-control" }
 pamir-database = { path = "crates/pamir-database" }
 pamir-identifiers = { path = "crates/pamir-identifiers" }
 pamir-image-store = { path = "crates/pamir-image-store" }
@@ -35,6 +36,8 @@ pamir-relay = { path = "crates/pamir-relay" }
 pamir-service-lifecycle = { path = "crates/pamir-service-lifecycle" }
 pamir-state-files = { path = "crates/pamir-state-files" }
 pamir-wire-protocol = { path = "crates/pamir-wire-protocol" }
+pamir-worker = { path = "crates/pamir-worker" }
+pamir-worker-api = { path = "crates/pamir-worker-api" }
 pamird = { path = "crates/pamird" }
 prost = "0.14.6"
 prost-build = "0.14.6"

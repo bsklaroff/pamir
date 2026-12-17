@@ -1,0 +1,154 @@
+// The worker API, through which pamird's control role manages a worker. The
+// worker role serves it, and the control role is its only client. The
+// control role never tells a worker to start or stop a pod. It sends the
+// records the worker should hold, the worker acts on any difference, and the
+// worker reports the status of what it has.
+syntax = "proto3";
+
+package pamir.worker;
+
+import "pamir/records/shared/config.proto";
+import "pamir/records/shared/pod.proto";
+import "pamir/records/shared/status.proto";
+
+// The service that a worker serves to the control role.
+service WorkerService {
+  // Returns the worker's versions and what its host has. The control role
+  // calls it first, and goes no further with a worker whose revision of the
+  // worker API differs from its own.
+  rpc GetWorker(GetWorkerRequest) returns (GetWorkerResponse);
+  // Keeps a worker in step with the control role, on one stream in each
+  // direction that stays open while the two are connected. The control role
+  // sends every record the worker should hold, and the worker sends the
+  // status of everything it has. Each side first sends everything, ends that
+  // with `Complete`, and then sends each change as it happens.
+  rpc Sync(stream SyncRequest) returns (stream SyncResponse);
+  // Lists the runs that the worker keeps for one pod, with each run's spec.
+  rpc ListPodRuns(ListPodRunsRequest) returns (stream ListPodRunsResponse);
+}
+
+// The request for `GetWorker`.
+message GetWorkerRequest {
+  // The release of pamird that the control role is.
+  string release = 1;
+  // The revision of the worker API that the control role uses.
+  uint32 revision = 2;
+}
+
+// The response to `GetWorker`.
+message GetWorkerResponse {
+  // The release of pamird that the worker is.
+  string release = 1;
+  // The revision of the worker API that the worker uses.
+  uint32 revision = 2;
+  // The number of migrations that the worker's store has had. It is the
+  // version of every record the worker sends.
+  uint32 records_version = 3;
+  // The version of the wire format that the worker's netshim uses.
+  uint32 netshim_wire_format = 4;
+  // Whether the worker can enforce a size limit on the root filesystem of a
+  // runc container.
+  bool enforces_runc_root_size = 5;
+  // The host's memory, in bytes.
+  uint64 memory_bytes = 6;
+  // The host's swap, in bytes.
+  uint64 swap_bytes = 7;
+  // The directory in which containerd keeps its content.
+  string content_directory = 8;
+  // The directory in which containerd keeps its snapshots.
+  string snapshots_directory = 9;
+}
+
+// One message from the control role on `Sync`.
+message SyncRequest {
+  // A record that the worker should hold, or the removal of one.
+  oneof statement {
+    // The worker's config. The worker stores it and applies it.
+    pamir.records.shared.WorkerConfig worker_config = 1;
+    // A namespace's config. The worker stores it and applies it.
+    pamir.records.shared.NamespaceConfig namespace_config = 2;
+    // A pod the worker should have.
+    DesiredPod desired_pod = 3;
+    // The end of the control role's list at a full sync. The worker then
+    // removes every pod and every namespace's config that the list did not
+    // name.
+    Complete complete = 4;
+    // A namespace whose config the worker should remove.
+    NamespaceRemoved namespace_removed = 5;
+    // A pod the worker should remove.
+    PodRemoved pod_removed = 6;
+  }
+}
+
+// A pod that a worker should have. The message says how the pod should be,
+// and not what to do. A worker that receives the same message twice starts
+// nothing the second time.
+message DesiredPod {
+  // The control role's record of the pod: as its caller asked for it, with
+  // the id, the generation, and the desired state that Pamir sets. The worker
+  // stores it as its record of the pod.
+  pamir.records.shared.Pod pod = 1;
+  // The pod's current spec, with every default filled in. It is unset if the
+  // worker's last status of the pod names that spec, since the worker then
+  // holds it.
+  pamir.records.shared.PodSpec spec = 2;
+}
+
+// The end of what one side sends at a full sync. Each side sends it once on
+// `Sync`, after it has sent everything it holds.
+message Complete {}
+
+// A namespace whose config a worker should remove.
+message NamespaceRemoved {
+  // The namespace's name.
+  string namespace = 1;
+}
+
+// A pod that a worker should remove.
+message PodRemoved {
+  // The id of the pod.
+  string pod_id = 1;
+}
+
+// One message from a worker on `Sync`.
+message SyncResponse {
+  // A status that the worker reports, or a notice about one pod.
+  oneof statement {
+    // The worker's own status, with the generation of the `WorkerConfig` it
+    // holds.
+    pamir.records.shared.WorkerStatus worker_status = 1;
+    // The status of a namespace's config, with the generation the worker
+    // holds.
+    pamir.records.shared.NamespaceStatus namespace_status = 2;
+    // The status of a pod.
+    pamir.records.shared.PodStatus pod_status = 3;
+    // The end of the worker's statuses at a full sync.
+    Complete complete = 4;
+    // A pod that the worker has finished removing.
+    PodGone pod_gone = 5;
+  }
+}
+
+// A pod that a worker has finished removing.
+message PodGone {
+  // The id of the pod.
+  string pod_id = 1;
+}
+
+// The request for `ListPodRuns`.
+message ListPodRunsRequest {
+  // The id of the pod.
+  string pod_id = 1;
+}
+
+// One message in the response to `ListPodRuns`.
+message ListPodRunsResponse {
+  // A record the worker keeps for the pod.
+  oneof record {
+    // A spec, with every default filled in. The worker sends each spec once,
+    // before the runs that use it.
+    pamir.records.shared.PodSpec pod_spec = 1;
+    // A run.
+    pamir.records.shared.PodRun pod_run = 2;
+  }
+}

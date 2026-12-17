@@ -6,6 +6,12 @@
 //! also written whole, for the test that holds each role's `KINDS` to its
 //! `Record` message.
 //!
+//! The three packages are generated into one tree of modules, `records.rs`,
+//! in which each package is a module at the path its name gives. A role's
+//! message that holds a shared message names it by that path, so the
+//! packages are generated together. The worker API's crate names these
+//! modules in place of generating them again.
+//!
 //! Each role's migrations registered their schemas under `schemas/<role>`, one
 //! `buf` image a migration, named for its id. `migration!("<id>")` gives the
 //! migration with that id and the SHA-256 hash of its image, as committed, so
@@ -39,7 +45,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     files.sort();
     let descriptors = protox::compile(&files, [PROTO_ROOT])?;
     fs::write(out_dir.join("schema.binpb"), descriptors.encode_to_vec())?;
-    prost_build::Config::new().compile_fds(descriptors)?;
+    prost_build::Config::new()
+        .include_file("records.rs")
+        .compile_fds(descriptors)?;
     for role in ROLES {
         fs::write(
             out_dir.join(format!("{role}_migrations.rs")),

@@ -68,7 +68,7 @@ fn decides_the_changes_to_each_directory() -> Result<(), Box<dyn Error>> {
     a new boot: Ok([Make("/run/pamir"), Own("/run/pamir", 0, 0), Mode("/run/pamir", 493), Make("/run/pamir/ns"), Own("/run/pamir/ns", 0, 0), Mode("/run/pamir/ns", 493), Make("/run/pamir/relay"), Own("/run/pamir/relay", 0, 997), Mode("/run/pamir/relay", 488), Make("/run/pamir/registry"), Own("/run/pamir/registry", 0, 0), Mode("/run/pamir/registry", 448), Make("/run/pamir/relay-status"), Own("/run/pamir/relay-status", 998, 997), Mode("/run/pamir/relay-status", 488)])
     as they should be: Ok([])
     a wrong owner and a wrong mode: Ok([Own("/run/pamir/relay", 0, 997), Mode("/run/pamir/registry", 448)])
-    a file where a directory goes: Err(NotDirectory("/run/pamir/ns"))
+    a file where a directory goes: Err(Directory(NotDirectory("/run/pamir/ns")))
     "#);
     Ok(())
 }

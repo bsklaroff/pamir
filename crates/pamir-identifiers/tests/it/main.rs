@@ -4,7 +4,7 @@
 use std::{error::Error, fmt::Write};
 
 use insta::assert_snapshot;
-use pamir_identifiers::{ContainerName, Hostname, Namespace, PodName, SocketName};
+use pamir_identifiers::{ContainerName, HostPath, Hostname, Namespace, PodName, SocketName};
 
 /// A name must be a DNS label, so it cannot lead a path astray.
 #[test]
@@ -153,6 +153,62 @@ fn a_looked_up_name_is_labels_joined_by_dots() -> Result<(), Box<dyn Error>> {
     253: true
     254: Err(HostnameError)
     a label of 64: Err(HostnameError)
+    "#);
+    Ok(())
+}
+
+/// A host path names one place: absolute, with no empty part, no `.`, and no
+/// `..`, so that a path under a prefix lies under it on the host. A path that
+/// shares only the start of a prefix's last part is not under it.
+#[test]
+fn a_host_path_names_one_place() -> Result<(), Box<dyn Error>> {
+    let mut outcomes = String::new();
+    for text in [
+        "/srv/shop",
+        "/",
+        "",
+        "srv/shop",
+        "/srv/shop/",
+        "/srv//shop",
+        "/srv/./shop",
+        "/srv/shop/../../etc",
+        "/srv/shop/..data",
+        "/srv/sh\0op",
+    ] {
+        writeln!(outcomes, "{text:?}: {:?}", text.parse::<HostPath>())?;
+    }
+    let longest = format!("/{}", "l".repeat(HostPath::MAXIMUM_LENGTH - 1));
+    writeln!(outcomes, "4095: {}", longest.parse::<HostPath>().is_ok())?;
+    writeln!(
+        outcomes,
+        "4096: {:?}",
+        format!("{longest}l").parse::<HostPath>()
+    )?;
+    let prefix: HostPath = "/srv/shop".parse()?;
+    for text in ["/srv/shop", "/srv/shop/data", "/srv/shopping", "/srv"] {
+        writeln!(
+            outcomes,
+            "{text} under /srv/shop: {}",
+            text.parse::<HostPath>()?.starts_with(&prefix)
+        )?;
+    }
+    assert_snapshot!(outcomes, @r#"
+    "/srv/shop": Ok(HostPath("/srv/shop"))
+    "/": Ok(HostPath("/"))
+    "": Err(HostPathError)
+    "srv/shop": Err(HostPathError)
+    "/srv/shop/": Err(HostPathError)
+    "/srv//shop": Err(HostPathError)
+    "/srv/./shop": Err(HostPathError)
+    "/srv/shop/../../etc": Err(HostPathError)
+    "/srv/shop/..data": Ok(HostPath("/srv/shop/..data"))
+    "/srv/sh\0op": Err(HostPathError)
+    4095: true
+    4096: Err(HostPathError)
+    /srv/shop under /srv/shop: true
+    /srv/shop/data under /srv/shop: true
+    /srv/shopping under /srv/shop: false
+    /srv under /srv/shop: false
     "#);
     Ok(())
 }

@@ -3,11 +3,13 @@
 The `pamir-database` crate defines `Records`, the interface that [`pamir-records`](records.md)
 implements for each of pamird's two roles, control and worker. It stores those records in a
 [redb](https://github.com/cberner/redb) store, with a dedicated
-[job thread](service-lifecycle.md#job-threads) as its single writer. It has six modules:
+[job thread](service-lifecycle.md#job-threads) as its single writer. It has seven modules:
 
 - `records`: `Records` and `Record`, the traits a role implements, and `Migration`
 - `database`: `Database`, the event loop's handle on the job thread, handing it changes and reading
   the snapshots it publishes
+- `changes`: `Changes`, a role's handle on its database, acting on each stored change in the order
+  the changes were handed over
 - `thread`: the job thread, deciding each change against the role's state in memory, storing each
   commit in redb, and publishing the new state as an immutable snapshot
 - `store`: the redb store, the one module that calls redb
@@ -74,6 +76,7 @@ records are stored or none are. The event loop uses a store through its `Databas
 | `Database::open` | starts the job thread, and returns once the store is open and its first state is published |
 | `Database::change` | hands the thread a change, and returns a `ChangeFuture` at once |
 | `Database::snapshot` | returns the latest published state, with the number of the commit that made it |
+| `Database::watch` | returns a receiver that says when a new state is published, for a task that waits for the records to change |
 | `Database::failed` | completes if the store fails |
 
 A `ChangeFuture` completes with one of these outcomes:
@@ -91,6 +94,15 @@ the `ChangeFuture` itself, rather than leaving it to an API call that may be can
 
 When a change has waited five seconds and the thread has answered nothing, the loop logs a warning
 that the disk is slow or has failed.
+
+A role hands its changes through `Changes`, whose one task acts on each stored change, in the order
+the store took them. Three things are built on it:
+
+| Item | Does |
+|---|---|
+| `Role::act` | what the role does with a stored change |
+| `Changes::sweep` | hands the store each change that falls due, such as a [retention sweep's](worker-api.md#retention-sweeps) removals |
+| `answers`, `follow` | bound the changes that a stream brings, and end the stream at the first that is not stored |
 
 ## Commits
 

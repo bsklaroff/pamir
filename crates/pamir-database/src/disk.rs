@@ -135,6 +135,7 @@ impl StorageBackend for Disk {
         #[cfg(feature = "test-disk")]
         {
             self.test.0.hold(self.test.1);
+            self.test.0.wait_out_stall();
             self.test.0.count_sync();
         }
         #[cfg(feature = "test-disk")]

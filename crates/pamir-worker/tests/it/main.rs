@@ -4,3 +4,4 @@ mod directories;
 mod logged;
 mod nft;
 mod resolver;
+mod serving;

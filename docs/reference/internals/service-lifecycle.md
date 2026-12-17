@@ -3,7 +3,12 @@
 pamird, the relay, and the registry each run as a systemd service. The `pamir-service-lifecycle`
 crate holds what they have in common as services: the event loop, job threads, locked memory,
 systemd's readiness and watchdog, signals, logging, and the watching and reading of a directory of
-state files.
+state files. It also has three smaller parts:
+
+- `Clock`: the time of day, which a test can move
+- `Backoff`: the wait before trying again something that failed, which doubles with each failure up
+  to a limit, and starts over after a success
+- `directories`: making a directory with a given owner and mode
 
 netshim does not depend on the crate. It runs in a pod, where there is no systemd and no lock, and
 its crates are kept few.
@@ -21,7 +26,7 @@ The loop runs these tasks:
 | the service's own future | the service's work; `run` drives it, and ends the service once it returns |
 | the notifier | sends systemd its words, `WATCHDOG=1` among them ([Notifications](#notifications)) |
 | the signal task | waits for `SIGTERM` and `SIGINT`, asks the service to stop at the first, and ends the process at a second ([Stopping](#stopping)) |
-| tasks the service spawns | the service's own concurrent work, such as a task for each connection a server takes; the three services spawn none yet |
+| tasks the service spawns | the service's own concurrent work, such as a task for each connection a server takes ([pamird's tasks](#pamirds-tasks)) |
 
 tokio's I/O and time drivers are not tasks: the loop runs them when no task is ready.
 
@@ -29,6 +34,20 @@ Work that would make the loop wait goes to a named `JobThread` instead: a task h
 job with `JobThread::hand`, which queues it and returns at once ([Job threads](#job-threads)). Such
 work never goes to tokio's pool for blocking calls. `clippy.toml` refuses `spawn_blocking` and
 `lookup_host`, which start work in that pool.
+
+### pamird's tasks
+
+Among the tasks that pamird spawns are these:
+
+| Task | Does |
+|---|---|
+| the connection's | carries the [worker API](worker-api.md) between the two roles |
+| the sync stream's, in the control role | opens the sync stream, and opens a new one after it ends |
+| the sync stream's, in the worker role | one task reads what the control role sends, and one sends what the worker reports |
+| each role's settling task | acts on each change that the role's store has taken |
+| each role's [retention sweep](worker-api.md#retention-sweeps) | removes ended pods and runs once their time is up |
+| the control role's file task | writes the registry's files and the namespaces' directories again after a failure |
+| the engine's | receives the steps that the worker role's changes ask for, and logs them |
 
 ## Job threads
 
@@ -80,7 +99,7 @@ them. The units are in `systemd/`, and [install](../installer.md) writes them.
 | `Restart=always` | systemd restarts a service no matter what ended it, including the watchdog |
 | `TimeoutStopSec=10` | systemd sends `SIGKILL` to a service that has not exited 10 seconds after `SIGTERM` |
 | `LimitMEMLOCK=infinity` | the service locks all of its memory |
-| `Environment=MALLOC_ARENA_MAX=` | the most malloc arenas glibc makes for the service: one for the event loop and one for each job thread, so three for pamird, two for the relay, and one for the registry |
+| `Environment=MALLOC_ARENA_MAX=` | the most malloc arenas glibc makes for the service: one for the event loop and one for each job thread, so four for pamird, two for the relay, and one for the registry |
 
 ### Environment variables
 

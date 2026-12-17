@@ -261,7 +261,7 @@ fn machines_files_the_reader_refuses() -> Result<(), Box<dyn Error>> {
         writeln!(outcomes, "{what}: {:?}", Machine::read(&changed))?;
     }
     assert_snapshot!(outcomes, @r#"
-    a directory with ..: Err(Refused { run_number: None, reason: "`content_directory` is not an absolute UTF-8 path of at most 4095 bytes with no `..` and no NUL" })
+    a directory with ..: Err(Refused { run_number: None, reason: "`content_directory`: a host path is absolute, of at most 4095 bytes with no NUL, and no part of it is empty, `.`, or `..`" })
     a reserve with a fraction: Err(Refused { run_number: None, reason: "invalid type: floating point `5000000000.0`, expected u64 at line 3 column 31" })
     "#);
 

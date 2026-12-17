@@ -22,8 +22,9 @@ RestartSteps=5
 RestartMaxDelaySec=5
 LimitMEMLOCK=infinity
 # The most malloc arenas glibc makes: one for the event loop, and one
-# for each of the two database threads.
-Environment=MALLOC_ARENA_MAX=3
+# for each of its three job threads, the two database threads and the
+# worker role's thread that removes a run's output.
+Environment=MALLOC_ARENA_MAX=4
 # No service leaves a core file. A core of pamird would hold each pod's
 # environment, and a service is not restarted until its core is
 # written.

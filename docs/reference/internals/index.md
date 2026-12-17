@@ -13,3 +13,6 @@ The internals section describes Pamir's internal components and implementation:
 - [Service lifecycle](service-lifecycle.md)
 - [Database](database.md)
 - [Records](records.md)
+- [Records schema](records-schema.md)
+- [Worker API](worker-api.md)
+- [Worker API schema](worker-api-schema.md)

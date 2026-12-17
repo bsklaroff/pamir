@@ -3,8 +3,8 @@ use std::{collections::BTreeMap, error::Error, fmt::Write};
 use insta::assert_snapshot;
 use pamir_netwall::{
     Device, Facts, HostAddress, HostRoute, HostState, Pamir0, Program, Requested, Service,
-    Settings, Shown, UnitState, decide, drop_chains, pamir0, plan_commands, plan_services,
-    units_shown,
+    Settings, Shown, UnitState, decide, drop_chains, listed_ids, pamir0, plan_commands,
+    plan_services, primary_gids, subordinate_ids, units_shown,
 };
 
 /// A route through a gateway in `table`, by `devices`.
@@ -99,6 +99,15 @@ fn two_tunnels() -> Result<HostState, Box<dyn Error>> {
     Ok(host)
 }
 
+/// A host's accounts: a comment and a line of NIS's, which name no account, an
+/// account whose uid is in a test's range, and one whose primary gid is.
+const PASSWD: &str = "root:x:0:0:root:/root:/bin/bash\n\
+     #old:x:3000041478:3000041478::/home/old:/bin/sh\n\
+     deploy:x:1000:1000::/home/deploy:/bin/bash\n\
+     svc:x:3000107007:1000::/srv:/usr/sbin/nologin\n\
+     builder:x:1001:3100049415::/srv/builder:/usr/sbin/nologin\n\
+     +@netgroup::::::\n";
+
 /// Each decision for a host install read: the default range where no route
 /// takes it, and refused where a tailnet's route does, a named range refused
 /// where a route takes it, a kept range reported where one has taken it since,
@@ -120,13 +129,29 @@ fn two_tunnels() -> Result<HostState, Box<dyn Error>> {
 /// never as a device to name among the uplinks, and it is still a default
 /// route. Under another root nothing is read and the options alone decide. Low
 /// ports are kept where the relay's drop-in for them was found, and an option
-/// turns them on or off.
+/// turns them on or off. An id range is refused where it holds an account's uid
+/// or a group's gid, the primary gid of an account among them, once each, and
+/// where a subordinate range overlaps it, unless it is kept, which is then
+/// reported. Its first and its last id count. It is taken where it is free. A
+/// comment, a line of NIS's, and a subordinate range of no ids name none. A
+/// settings file that names no id range keeps none, so the default is refused
+/// where a subordinate range overlaps it.
 #[test]
 fn decides_for_the_netwall() -> Result<(), Box<dyn Error>> {
     let read = Facts {
         host: host()?,
         pamir0: Pamir0::Absent,
         pod_veths: 0,
+        uids: listed_ids(PASSWD),
+        gids: [
+            listed_ids(
+                "root:x:0:\ndeploy:x:1000:\nops:x:3100049408:deploy\nbuilder:x:3100049415:\n",
+            ),
+            primary_gids(PASSWD),
+        ]
+        .concat(),
+        subordinate_uids: subordinate_ids("deploy:3200000000:65536\nnone:3400010000:0\n"),
+        subordinate_gids: subordinate_ids("deploy:3200000000:65536\n"),
         drop_chains: drop_chains(include_str!("recorded/docker-chains.txt")),
         chains_unread: None,
         nft: true,
@@ -191,7 +216,7 @@ fn decides_for_the_netwall() -> Result<(), Box<dyn Error>> {
             Requested::default(),
         ),
         (
-            "the same node, its range named again",
+            "the same node, its range and its id range named again",
             Facts {
                 host: running_node()?,
                 pamir0: Pamir0::Ours,
@@ -201,6 +226,62 @@ fn decides_for_the_netwall() -> Result<(), Box<dyn Error>> {
             Some(&Settings::default()),
             Requested {
                 range: Some("10.250.0.0/16".parse()?),
+                id_range: Some("2113929216-2130706431".parse()?),
+                ..Requested::default()
+            },
+        ),
+        (
+            "an id range that holds an account's uid",
+            read.clone(),
+            None,
+            Requested {
+                id_range: Some("3000041472-3000107007".parse()?),
+                ..Requested::default()
+            },
+        ),
+        (
+            "a kept id range that holds a group's gid",
+            read.clone(),
+            Some(&Settings {
+                id_range: Some("3100049408-3100114943".parse()?),
+                ..Settings::default()
+            }),
+            Requested::default(),
+        ),
+        (
+            "an id range that subordinate ranges overlap",
+            read.clone(),
+            None,
+            Requested {
+                id_range: Some("3199991808-3200057343".parse()?),
+                ..Requested::default()
+            },
+        ),
+        (
+            "a kept id range that subordinate ranges overlap",
+            read.clone(),
+            Some(&Settings {
+                id_range: Some("3199991808-3200057343".parse()?),
+                ..Settings::default()
+            }),
+            Requested::default(),
+        ),
+        (
+            "an upgrade from a settings file with no id range, where a subordinate range \
+             overlaps the default",
+            Facts {
+                subordinate_uids: subordinate_ids("deploy:2113929216:65536\n"),
+                ..read.clone()
+            },
+            Some(&Settings::default()),
+            Requested::default(),
+        ),
+        (
+            "a free id range",
+            read.clone(),
+            None,
+            Requested {
+                id_range: Some("3400007680-3400073215".parse()?),
                 ..Requested::default()
             },
         ),
@@ -389,8 +470,10 @@ fn decides_for_the_netwall() -> Result<(), Box<dyn Error>> {
         let decision = decide(&facts, file, false, &requested);
         writeln!(
             decided,
-            "{case}: range {}, low ports {}",
-            decision.settings.range, decision.low_ports
+            "{case}: range {}, id range {}, low ports {}",
+            decision.settings.range,
+            decision.settings.id_range_in_force(),
+            decision.low_ports
         )?;
         for refusal in &decision.refusals {
             writeln!(decided, "  refused: {refusal}")?;
@@ -428,49 +511,80 @@ fn decides_for_the_netwall() -> Result<(), Box<dyn Error>> {
         )
     )?;
     assert_snapshot!(decided, @r#"
-    a first install: range 10.250.0.0/16, low ports false
+    a first install: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    a first install, where a tailnet routes the default range: range 10.250.0.0/16, low ports false
+    a first install, where a tailnet routes the default range: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       refused: the range 10.250.0.0/16 is taken by 10.250.0.0/16: name another with --range
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    a named range a route takes: range 10.251.0.0/16, low ports false
+    a named range a route takes: range 10.251.0.0/16, id range 2113929216-2130706431, low ports false
       refused: the range 10.251.0.0/16 is taken by 10.251.4.0/24: name another with --range
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    an upgrade with a range taken since: range 10.251.0.0/16, low ports false
+    an upgrade with a range taken since: range 10.251.0.0/16, id range 2113929216-2130706431, low ports false
       report: the range 10.251.0.0/16 is taken by 10.251.4.0/24: name another with --range
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    a new range with pods running: range 10.252.0.0/16, low ports false
+    a new range with pods running: range 10.252.0.0/16, id range 2113929216-2130706431, low ports false
       refused: the range cannot change while pods have a veth in the netwall (3): stop them first
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    an upgrade on a node where pamird runs, with pods: range 10.250.0.0/16, low ports false
+    an upgrade on a node where pamird runs, with pods: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    the same node, its range named again: range 10.250.0.0/16, low ports false
+    the same node, its range and its id range named again: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    an address of wan0 inside the default range: range 10.250.0.0/16, low ports false
+    an id range that holds an account's uid: range 10.250.0.0/16, id range 3000041472-3000107007, low ports false
+      refused: the id range 3000041472-3000107007 holds the uid of svc (3000107007), from /etc/passwd: name another with --id-range
+      report: pods leave the host by wan0
+      report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
+      report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
+    a kept id range that holds a group's gid: range 10.250.0.0/16, id range 3100049408-3100114943, low ports false
+      refused: the id range 3100049408-3100114943 holds the gid of ops (3100049408), builder (3100049415), from /etc/group or /etc/passwd: name another with --id-range
+      report: pods leave the host by wan0
+      report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
+      report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
+    an id range that subordinate ranges overlap: range 10.250.0.0/16, id range 3199991808-3200057343, low ports false
+      refused: the id range 3199991808-3200057343 overlaps the subordinate uids of deploy (3200000000-3200065535), from /etc/subuid: name another with --id-range
+      refused: the id range 3199991808-3200057343 overlaps the subordinate gids of deploy (3200000000-3200065535), from /etc/subgid: name another with --id-range
+      report: pods leave the host by wan0
+      report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
+      report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
+    a kept id range that subordinate ranges overlap: range 10.250.0.0/16, id range 3199991808-3200057343, low ports false
+      report: the id range 3199991808-3200057343 overlaps the subordinate uids of deploy (3200000000-3200065535), from /etc/subuid: name another with --id-range
+      report: the id range 3199991808-3200057343 overlaps the subordinate gids of deploy (3200000000-3200065535), from /etc/subgid: name another with --id-range
+      report: pods leave the host by wan0
+      report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
+      report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
+    an upgrade from a settings file with no id range, where a subordinate range overlaps the default: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
+      refused: the id range 2113929216-2130706431 overlaps the subordinate uids of deploy (2113929216-2113994751), from /etc/subuid: name another with --id-range
+      report: pods leave the host by wan0
+      report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
+      report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
+    a free id range: range 10.250.0.0/16, id range 3400007680-3400073215, low ports false
+      report: pods leave the host by wan0
+      report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
+      report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
+    an address of wan0 inside the default range: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       refused: the range 10.250.0.0/16 is taken by 10.250.7.1: name another with --range
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    a new range with pods running and no settings file: range 10.252.0.0/16, low ports false
+    a new range with pods running and no settings file: range 10.252.0.0/16, id range 2113929216-2130706431, low ports false
       refused: the range cannot change while pods have a veth in the netwall (3): stop them first
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    a foreign pamir0, no nft, no program at /usr/local/bin/pamir, and a named uplink not there: range 10.250.0.0/16, low ports false
+    a foreign pamir0, no nft, no program at /usr/local/bin/pamir, and a named uplink not there: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       refused: the host has a device named pamir0 that pamird did not make, and pamird touches none it did not make
       refused: nft is in none of /usr/local/sbin, /usr/local/bin, /usr/sbin, /usr/bin, /sbin, and /bin, where pamird's unit finds programs, and pamird applies its tables with it
       refused: /usr/local/bin/pamir is missing, and the units run the program from there: copy this program there, and run install from it
@@ -478,54 +592,54 @@ fn decides_for_the_netwall() -> Result<(), Box<dyn Error>> {
       report: the routes by wan0 cover 100% of the IPv4 addresses, but wan0 is not an uplink, so pods reach none of them: name wan0 among the uplinks to send pods through it
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    up alone in the netwall, another program at /usr/local/bin/pamir, and a route with no device in 10.250.0.0/16: range 10.250.0.0/16, low ports false
+    up alone in the netwall, another program at /usr/local/bin/pamir, and a route with no device in 10.250.0.0/16: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       refused: the range 10.250.0.0/16 is taken by 10.250.0.0/24: name another with --range
       refused: the netwall's namespace has a device named up that pamird did not make, with no pamir0 on the host, and pamird touches none it did not make
       refused: this program is not /usr/local/bin/pamir, which the units run: run install from /usr/local/bin/pamir
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    a host on a tailnet's 10.0.0.0/8: range 10.250.0.0/16, low ports false
+    a host on a tailnet's 10.0.0.0/8: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       refused: the range 10.250.0.0/16 is taken by 10.0.0.0/8: name another with --range
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    a named uplink on a host with no default route, chains unread: range 10.250.0.0/16, low ports false
+    a named uplink on a host with no default route, chains unread: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: the host has no IPv4 default route: internet pods will have no internet
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the other programs' forward chains could not be listed, so a firewall that drops pamir0's traffic goes unseen: Operation not permitted
-    a tunnel that leaves the private ranges out, not an uplink: range 10.250.0.0/16, low ports false
+    a tunnel that leaves the private ranges out, not an uplink: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: pods leave the host by wan0
       report: the routes by wg0 cover 62% of the IPv4 addresses, but wg0 is not an uplink, so pods reach none of them: name wg0 among the uplinks to send pods through it
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    the same tunnel named among the uplinks: range 10.250.0.0/16, low ports false
+    the same tunnel named among the uplinks: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: pods leave the host by wan0, wg0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    a tunnel over half the addresses exactly: range 10.250.0.0/16, low ports false
+    a tunnel over half the addresses exactly: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: pods leave the host by wan0
       report: the routes by wg0 cover 50% of the IPv4 addresses, but wg0 is not an uplink, so pods reach none of them: name wg0 among the uplinks to send pods through it
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    both halves over two tunnels, with wan0 named: range 10.250.0.0/16, low ports false
+    both halves over two tunnels, with wan0 named: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: pods leave the host by wan0
       report: the routes by wg0 cover 100% of the IPv4 addresses, but wg0 is not an uplink, so pods reach none of them: name wg0 among the uplinks to send pods through it
       report: the routes by wg1 cover 100% of the IPv4 addresses, but wg1 is not an uplink, so pods reach none of them: name wg1 among the uplinks to send pods through it
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    a default route by a device whose name Pamir does not take: range 10.250.0.0/16, low ports false
+    a default route by a device whose name Pamir does not take: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: a default route leaves by tun+0, a device whose name Pamir does not take, so pods do not leave by it: rename the device
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    the only default route by tun+0, with wan0 named: range 10.250.0.0/16, low ports false
+    the only default route by tun+0, with wan0 named: range 10.250.0.0/16, id range 2113929216-2130706431, low ports false
       report: a default route leaves by tun+0, a device whose name Pamir does not take, so pods do not leave by it: rename the device
       report: pods leave the host by wan0
       report: pods will reach none of the host's own public addresses and subnets, 45.1.1.0/24, but through an opening
       report: the chain FORWARD of table ip filter drops forwarded packets by default: it must let pamir0's traffic through. The table looks like one Docker made: `iptables -I DOCKER-USER -i pamir0 -j ACCEPT` and `iptables -I DOCKER-USER -o pamir0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT` let it through, until the next boot unless they are saved
-    another root: range 10.250.0.0/16, low ports true
+    another root: range 10.250.0.0/16, id range 2113929216-2130706431, low ports true
     the relay's drop-in found: low ports true; and turned off: low ports false
     ufw's chains: [DropChain { family: "ip", table: "filter", chain: "FORWARD", firewall: Some(Ufw) }]
     a bridge table's chains: []

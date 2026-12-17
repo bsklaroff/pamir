@@ -430,7 +430,8 @@ impl Directory {
     /// with `.new` after it, given `mode` (overriding the umask), and renamed
     /// over the file it replaces, so that a reader never finds half of it. It
     /// first removes anything a crashed writer left at the `.new` name, so it
-    /// never opens a FIFO or a link there. A name that is not one file of the
+    /// never opens a FIFO or a link there. A write that fails removes what it
+    /// made there. A name that is not one file of the
     /// directory, with a `/` or as `.` or `..`, is refused.
     pub fn replace(&self, name: &OsStr, contents: &[u8], mode: u32) -> io::Result<()> {
         if name.is_empty() || name == "." || name == ".." || name.as_bytes().contains(&b'/') {
@@ -455,20 +456,29 @@ impl Directory {
             OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
             Mode::from_raw_mode(mode),
         )?;
-        // The process's umask narrows the mode a file is made with.
-        fchmod(&file, Mode::from_raw_mode(mode))?;
-        let mut written = 0;
-        while written < contents.len() {
-            match write(&file, &contents[written..]) {
-                Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
-                Ok(count) => written += count,
-                Err(Errno::INTR) => {}
-                Err(error) => return Err(error.into()),
-            }
+        let replaced = write_all(&file, contents, mode)
+            .and_then(|()| Ok(renameat(&directory, &temporary, &directory, name)?));
+        if replaced.is_err() {
+            let _ = unlinkat(&directory, &temporary, AtFlags::empty());
         }
-        renameat(&directory, &temporary, &directory, name)?;
-        Ok(())
+        replaced
     }
+}
+
+/// Writes `contents` to a new file, and gives it `mode`, which the process's
+/// umask narrowed when the file was made.
+fn write_all(file: &OwnedFd, contents: &[u8], mode: u32) -> io::Result<()> {
+    fchmod(file, Mode::from_raw_mode(mode))?;
+    let mut written = 0;
+    while written < contents.len() {
+        match write(file, &contents[written..]) {
+            Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+            Ok(count) => written += count,
+            Err(Errno::INTR) => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

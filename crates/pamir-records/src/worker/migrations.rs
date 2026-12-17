@@ -18,4 +18,8 @@ include!(concat!(env!("OUT_DIR"), "/worker_migrations.rs"));
 pub(crate) const MIGRATIONS: &[Migration] = &[
     // The worker role's first schema, with no kind.
     migration!("20261213131243_initial_empty_schema"),
+    // Adds the kinds of the machine's counters, of blocks of addresses and of
+    // host ids, of the config the worker holds, and of pods, their specs, and
+    // their runs.
+    migration!("20261216222348_machine_config_pods_and_runs"),
 ];

@@ -26,7 +26,7 @@ use crate::{Family, NetlinkError, Owned, Pair, Socket, in_namespace};
 const POD_DEVICE: &str = "eth0";
 
 /// The name of a pod's veth on the netwall's side: `pmr` and twelve hex digits
-/// of a SHA-256 of its namespace's name and its id, joined by `/`. No name
+/// of a SHA-256 of its namespace's name and its own, joined by `/`. No name
 /// holds a `/`, so no two pairs of names give one hash's input. It fits Linux's
 /// 15 characters. [`start_pod`] and [`end_pod`] find the veth by it, and
 /// install counts the pods' veths by its pattern.
@@ -46,7 +46,7 @@ pub fn veth_name(namespace: &Namespace, pod: &PodName) -> String {
 /// Makes a pod's veth, its end `name` in the netwall and `eth0` in the pod,
 /// gives both ends their addresses and sets them up, and gives the pod its
 /// default route. A veth of the same name left by an earlier start under
-/// the pod's id is removed, and the making tried once more. The kernel
+/// the pod's name is removed, and the making tried once more. The kernel
 /// readies a new veth's queue a moment after the veth is set up, up to a
 /// second later, and drops what the veth is given before then. This
 /// function returns without waiting for that, so a pod's first packets may

@@ -1,0 +1,184 @@
+// The part of Pamir's config that a worker needs. Both of pamird's roles
+// store these messages as records, and the worker API sends them between the
+// roles unchanged. A message whose name ends in `Config` is sent to workers.
+// The settings that only the control role uses are in the control role's own
+// records.
+//
+// A change to one of these messages needs a migration in each role whose
+// records hold it.
+syntax = "proto3";
+
+package pamir.records.shared;
+
+import "google/protobuf/duration.proto";
+import "pamir/records/shared/pod.proto";
+
+// The part of a namespace's config that a worker needs. A worker stores it
+// as a record, and the control role stores it inside the namespace's record.
+// The control role stores it as the admin socket sent it, and leaves unset
+// any field that was left unset. Before it sends the config to a worker, it
+// fills in every default.
+message NamespaceConfig {
+  // The namespace's name.
+  string namespace = 1;
+  // The namespace's id, a UUID that the control role generates when it creates
+  // the namespace. It tells this namespace apart from an earlier namespace with
+  // the same name. Pamir sets it, and refuses a config in which a caller set
+  // it.
+  string id = 2;
+  // The config's generation, which starts at 1 and rises each time the config
+  // changes, to above any that a worker reported. A worker reports the
+  // generation it holds. Pamir sets it, and refuses a config in which a caller
+  // set it.
+  uint64 generation = 3;
+  // The pods that may connect to the namespace's management API.
+  repeated Caller api_callers = 4;
+  // The pods that may connect to the namespace's registry.
+  repeated Caller registry_callers = 5;
+  // The DNS resolvers that the namespace's `internet` pods use. If it is
+  // empty, they use the host's resolvers.
+  repeated string resolvers = 6;
+  // The most connections the relay carries at once for one of the
+  // namespace's tenant pods. It defaults to 1,024.
+  optional uint32 pod_connection_limit = 7;
+  // The length of time a worker keeps a run after the run ends. The control
+  // role keeps a pod whose restart policy is `RESTART_POLICY_NEVER` for the
+  // same time after it ends. It defaults to one hour.
+  google.protobuf.Duration ended_run_retention = 8;
+  // The host directories beneath which the namespace's tenant pods may
+  // mount host paths. The filesystem of each one must be mounted `nosuid`
+  // and `nodev`.
+  repeated string host_path_prefixes = 9;
+  // The host user that the namespace's workloads run as. A worker applies it
+  // to each run it starts. If it is unset, every id in a pod maps into the
+  // namespace's block of host ids. It does not apply to a pod that sets
+  // `host_users`.
+  WorkloadUser workload_user = 10;
+}
+
+// The part of Pamir's config that a worker needs and that belongs to no
+// single namespace. Both roles store it as a record. The control role stores
+// it as the admin socket sent it, and leaves unset any field that was left
+// unset. Before it sends the config to a worker, it fills in every default.
+message WorkerConfig {
+  // The config's generation, which rises each time the config changes, to above
+  // any that a worker reported. A worker reports the generation it holds. Pamir
+  // sets it, and refuses a config in which a caller set it.
+  uint64 generation = 1;
+  // The destinations that the netwall lets pods reach. No two openings have
+  // the same name.
+  repeated Opening openings = 2;
+  // Destinations that the netwall blocks, in addition to its built-in list.
+  repeated string denied_destinations = 3;
+  // Whether Pamir leaves out its rule that stops the host from forwarding
+  // packets between its other networks. Pamir adds that rule only on a host
+  // where pamird turned on IPv4 forwarding itself.
+  bool disable_forward_rule = 4;
+  // The ports on the host that lead to a pod or to a registry. No two
+  // published ports have the same address and port.
+  repeated PublishedPort published_ports = 5;
+  // The relay's limits.
+  RelayLimits relay_limits = 6;
+  // The most output a container may write each second, in bytes. It
+  // defaults to 1 MiB.
+  optional uint64 output_bytes_per_second = 7;
+  // The amount of a container's output that is kept, in bytes. It defaults
+  // to 10 MB.
+  optional uint64 output_size_bytes = 8;
+  // The free space that the image store keeps in reserve, in bytes. It
+  // defaults to 5 GB.
+  optional uint64 store_reserve_bytes = 9;
+  // The size of a pod's shared directory, `/run/pod`, in bytes. A worker
+  // applies it to each run it starts. It defaults to 16 MiB. A size of 0 is
+  // refused.
+  optional uint64 pod_directory_size_bytes = 10;
+  // The largest number of hostnames for which a pod's netshim holds an
+  // address. A worker applies it to each run it starts. It defaults to
+  // 131,072.
+  optional uint32 lookup_name_limit = 11;
+}
+
+// A port on the host that leads to a socket in a namespace.
+message PublishedPort {
+  // The host address on which the relay listens.
+  string address = 1;
+  // The host port on which the relay listens.
+  uint32 port = 2;
+  // The namespace that holds the port's destination.
+  string namespace = 3;
+  // The destination of a connection to the port.
+  oneof to {
+    // A listener of a pod in the namespace.
+    PodListener pod_listener = 4;
+    // The namespace's registry.
+    NamespaceRegistry registry = 5;
+  }
+}
+
+// A namespace's registry, as the destination of a published port.
+message NamespaceRegistry {}
+
+// A destination that the netwall lets some pods reach.
+message Opening {
+  // The opening's name.
+  string name = 1;
+  // The pods that may reach the destination.
+  oneof serves {
+    // One operator pod.
+    PodReference operator_pod = 2;
+    // Every `internet` pod in the namespace with this name.
+    string namespace = 3;
+    // Every `internet` pod.
+    EveryPod every_pod = 4;
+  }
+  // The address or the prefix that is opened.
+  string destination = 5;
+  // The TCP port that is opened.
+  uint32 port = 6;
+}
+
+// A reference to a pod by its namespace and its name.
+message PodReference {
+  // The pod's namespace.
+  string namespace = 1;
+  // The pod's name.
+  string name = 2;
+}
+
+// Every `internet` pod, as the pods an opening serves.
+message EveryPod {}
+
+// The relay's limits. The control role fills in Pamir's default for each
+// limit that is unset.
+message RelayLimits {
+  // The most connections the relay carries at once.
+  optional uint32 connections = 1;
+  // The most connections the relay carries at once for all tenant pods
+  // together.
+  optional uint32 tenant_connections = 2;
+  // The most connections the relay carries at once for one published port
+  // whose address is not a loopback address.
+  optional uint32 published_port_connections = 3;
+  // The most pipes that may hold buffered bytes at once.
+  optional uint32 pipes = 4;
+}
+
+// The user that a namespace's workloads run as. The uid and the gid inside a
+// pod map to a uid and a gid on the host, so that files in a mounted host
+// directory have the same owner on both sides. Every other id in a pod maps
+// into the namespace's block of host ids. The host ids must therefore be
+// outside each worker's range of host ids, and a worker reports a problem in
+// the namespace's status if they are not.
+message WorkloadUser {
+  // The user id inside a pod. A config must set it, since an id of 0 is root.
+  optional uint32 uid = 1;
+  // The group id inside a pod. A config must set it, since an id of 0 is
+  // root's group.
+  optional uint32 gid = 2;
+  // The user id on the host. It is the owner of the host directories that
+  // the namespace's pods mount. The control role refuses a value of 0, so a
+  // namespace's workloads never run as the host's root.
+  uint32 host_uid = 3;
+  // The group id on the host. The control role refuses a value of 0.
+  uint32 host_gid = 4;
+}

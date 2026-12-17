@@ -1,16 +1,112 @@
-// The worker role's records: what pamird's worker role keeps in
-// `/var/lib/pamir/worker`. `Record` names every kind of record, and each record
-// is kept as its kind's message, in protobuf, under its key. A change follows
-// protobuf's rules: a field is added under a new number, a removed field's
-// number and name are reserved, and a field's type never changes. A change
-// that the last migration's builds could not read whole needs a new migration
+// The records that pamird's worker role keeps in `/var/lib/pamir/worker`. They
+// hold the records the control role sent this worker, and the runs the worker
+// started from them. `Record` lists every kind of record. A message in this
+// file is the worker role's alone. A message that passes between the roles is
+// in the shared package.
+//
+// Each record is stored as its kind's message, in protobuf's encoding, under
+// its key. A new field takes a new number, a removed field's number and name
+// are reserved, and a field's type never changes. A change that an older
+// pamird could not read in full needs a new migration
 // (`pamir-dev new-migration worker`).
 syntax = "proto3";
 
 package pamir.records.worker;
 
-// Every kind of record the worker role keeps, as one field each: the field's
-// name is the kind's, and its type is the kind's message. A kind added is a
-// field under a new number, and a kind removed has its number and name
-// reserved. The role keeps no kind yet.
-message Record {}
+import "pamir/records/shared/config.proto";
+import "pamir/records/shared/pod.proto";
+
+// Every kind of record the worker role stores. Each field is one kind: the
+// field's name is the kind's name, and its type is the message that holds a
+// record of the kind. To add a kind, add a field under a new number. To
+// remove one, reserve its number and its name.
+message Record {
+  // The worker's counters, and the host's settings as the worker last
+  // applied them. There is one, and its key is `machine`.
+  Machine machine = 1;
+  // A block of addresses that a namespace holds. Its key is the block's
+  // number.
+  AddressBlock address_block = 2;
+  // A namespace's config, with every default filled in. Its key is the
+  // namespace's name.
+  pamir.records.shared.NamespaceConfig namespace_config = 3;
+  // The part of Pamir's config that belongs to no single namespace, with
+  // every default filled in. There is one, and its key is `worker`.
+  pamir.records.shared.WorkerConfig worker_config = 4;
+  // A pod as the control role last sent it, without its spec. Its key is the
+  // pod's id, since a worker can have a new pod while it still removes an
+  // earlier one with the same name.
+  pamir.records.shared.Pod pod = 5;
+  // A pod's spec, with every default filled in. The worker keeps a pod's
+  // current spec, and the spec of every run it keeps. Its key is the spec's
+  // id.
+  pamir.records.shared.PodSpec pod_spec = 6;
+  // One run of a pod. Its key is the run's number.
+  pamir.records.shared.PodRun pod_run = 7;
+  // A block of host ids that a namespace holds. Its key is the block's
+  // number.
+  IdBlock id_block = 8;
+}
+
+// The worker's counters, and the settings from `/etc/pamir/pamird.conf` as
+// the worker last applied them. The worker keeps the applied settings so
+// that, at its next start, it can refuse a change that would break a
+// running pod.
+message Machine {
+  // The number that the next run takes.
+  uint64 next_run_number = 1;
+  // The filesystem project id that the next size-limited root filesystem
+  // takes.
+  uint32 next_project_id = 2;
+  // The number of address blocks the worker has given to namespaces since
+  // its store was created.
+  uint64 address_blocks_taken = 3;
+  // The number of the address block the worker gave out last. The worker
+  // looks for the next free block after it. It is unset until the worker
+  // gives out a block.
+  optional uint32 last_address_block = 4;
+  // Whether IPv4 forwarding was off on the host when pamird first started.
+  // It is unset until pamird has started once.
+  optional bool forwarding_was_off = 5;
+  // The pods' address range, as `pamird.conf` gave it when the worker last
+  // applied it.
+  string applied_address_range = 6;
+  // The uplinks, as `pamird.conf` gave them when the worker last applied
+  // them.
+  string applied_uplinks = 7;
+  // The range of host ids that namespaces' blocks of ids are taken from, as
+  // `pamird.conf` gave it when the worker last applied it.
+  string applied_id_range = 8;
+}
+
+// A block of 65,536 host ids that a namespace holds. The ids of the
+// namespace's pods map into it, except those of a pod that sets
+// `host_users`. The worker gives a namespace the lowest free block when it
+// first receives the namespace's config. It takes the block back once it no
+// longer has the config and no live run uses the block, so two namespaces
+// never use one block at the same time.
+message IdBlock {
+  // The block's number. Block `n` is the 65,536 host ids from `n * 65536`,
+  // so the number does not depend on the worker's range of host ids.
+  uint32 number = 1;
+  // The namespace that holds the block.
+  string namespace = 2;
+}
+
+// A block of 128 pairs of addresses that a namespace holds. Each run of an
+// `internet` pod in the namespace takes one pair from a block.
+message AddressBlock {
+  // The block's number: its position in the pods' address range.
+  uint32 number = 1;
+  // The namespace that holds the block.
+  string namespace = 2;
+  // The pair that the worker gave out last. The worker looks for the next
+  // free pair after it. It is unset until the worker gives out a pair.
+  optional uint32 last_pair = 3;
+  // The value of the worker's count of blocks taken when the namespace took
+  // this block. A namespace's oldest block has the lowest value, and a run
+  // takes its pair from the oldest block that has one free.
+  uint64 sequence = 4;
+  // Whether the block is empty and the worker is giving it up.
+  bool releasing = 5;
+}

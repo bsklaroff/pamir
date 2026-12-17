@@ -241,15 +241,12 @@ pub struct Machine {
 }
 
 impl Machine {
-    /// The most bytes the machine's status has, as many as the machine's file
-    /// it answers.
-    ///
-    /// The answer to the fullest machine's file, with every port failed, fits
-    /// only while each reason is short, about 60 bytes. A full file whose
-    /// every port fails with a long reason has an answer too long to write.
-    /// That is an accepted risk: a machine publishes few ports, and the relay
-    /// keeps its reasons for them short.
-    pub const MAXIMUM_LENGTH: usize = relay::Machine::MAXIMUM_LENGTH;
+    /// The most bytes the machine's status has, four times as many as the
+    /// machine's file it answers. A reason may take a thousand bytes, and
+    /// twice that once JSON escapes it, so the answer naming each of the
+    /// most published ports that Pamir's config takes, each with the longest
+    /// reason, fits.
+    pub const MAXIMUM_LENGTH: usize = 4 * relay::Machine::MAXIMUM_LENGTH;
 
     /// Sorts the ports by address and port. Fails if two have both.
     pub fn new(

@@ -12,7 +12,7 @@ mod install;
 use std::{path::PathBuf, process::ExitCode};
 
 use clap::{Parser, Subcommand};
-use pamir_netwall::{Range, Requested, Uplinks};
+use pamir_netwall::{IdRange, Range, Requested, Uplinks};
 
 /// A small, fast, security-minded container orchestrator.
 #[derive(Parser)]
@@ -45,6 +45,11 @@ enum Command {
         /// the uplinks in pamird.conf, or `default`]
         #[arg(long, value_name = "DEVICES")]
         uplinks: Option<Uplinks>,
+        /// The host's user and group ids into which pods' ids map, in whole
+        /// blocks of 65,536, each beginning at a multiple of 65,536 [default:
+        /// the id range in pamird.conf, or 2113929216-2130706431]
+        #[arg(long, value_name = "FIRST-LAST")]
+        id_range: Option<IdRange>,
         /// Whether the relay may bind a port below 1,024 [default: yes where
         /// the relay's drop-in for low ports is there, or no]
         #[arg(long, value_name = "YES_OR_NO", value_parser = yes_or_no_option)]
@@ -65,6 +70,7 @@ fn main() -> ExitCode {
             root,
             range,
             uplinks,
+            id_range,
             low_ports,
             no_start,
         } => install::run(
@@ -72,6 +78,7 @@ fn main() -> ExitCode {
             &Requested {
                 range,
                 uplinks,
+                id_range,
                 low_ports,
             },
             !no_start,

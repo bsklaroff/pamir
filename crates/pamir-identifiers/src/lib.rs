@@ -1,6 +1,6 @@
 //! A type for each kind of name that comes from users: the names they give to
-//! namespaces, pods, containers, listeners, and upstreams, and the host names
-//! their programs look up.
+//! namespaces, pods, containers, listeners, and upstreams, the host names
+//! their programs look up, and the paths on the host they name.
 //!
 //! Pamir puts a name of the first kind into file paths, so it must be a DNS
 //! label. A label has no `/` and no `.`, so it cannot lead out of its
@@ -9,6 +9,7 @@
 use std::{
     error::Error,
     fmt::{self, Display, Formatter},
+    path::Path,
     str::FromStr,
 };
 
@@ -145,7 +146,7 @@ impl Namespace {
 }
 
 name! {
-    /// A dynamic pod's id or a static pod's name. The two share one space of
+    /// A pod's name. An operator pod's and a tenant pod's share one space of
     /// names.
     PodName, 63, Hyphens::Any, []
 }
@@ -286,6 +287,77 @@ impl FromStr for Hostname {
 }
 
 impl Display for Hostname {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// An absolute path on the host, as a user or a worker gives it: a
+/// namespace's host path prefix, a pod's host path mount, or the directory
+/// of containerd's store. It is UTF-8, of at most 4,095 bytes, with no NUL,
+/// and each part between its slashes is a name: never empty, `.`, or `..`.
+///
+/// Such a path names one place, and a path under another is under it part by
+/// part, so a check that a mount lies under a prefix holds on the host. A
+/// symbolic link under the prefix is for whatever opens the path to refuse.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct HostPath(Box<str>);
+
+impl HostPath {
+    /// The most bytes a path has. Linux's `PATH_MAX` is 4,096 with the NUL at
+    /// the end of a path.
+    pub const MAXIMUM_LENGTH: usize = 4095;
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    fn as_path(&self) -> &Path {
+        Path::new(&*self.0)
+    }
+
+    /// Whether the path is `prefix`, or lies under it.
+    pub fn starts_with(&self, prefix: &HostPath) -> bool {
+        self.as_path().starts_with(prefix.as_path())
+    }
+}
+
+/// The text is not a path that names one place on the host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HostPathError;
+
+impl Display for HostPathError {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "a host path is absolute, of at most {} bytes with no NUL, and no part of it is \
+             empty, `.`, or `..`",
+            HostPath::MAXIMUM_LENGTH
+        )
+    }
+}
+
+impl Error for HostPathError {}
+
+impl FromStr for HostPath {
+    type Err = HostPathError;
+
+    fn from_str(text: &str) -> Result<Self, HostPathError> {
+        let Some(parts) = text.strip_prefix('/') else {
+            return Err(HostPathError);
+        };
+        let named = parts.is_empty()
+            || parts
+                .split('/')
+                .all(|part| !part.is_empty() && part != "." && part != "..");
+        if text.len() > Self::MAXIMUM_LENGTH || text.contains('\0') || !named {
+            return Err(HostPathError);
+        }
+        Ok(Self(text.into()))
+    }
+}
+
+impl Display for HostPath {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }

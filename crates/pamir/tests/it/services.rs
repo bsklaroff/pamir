@@ -200,38 +200,6 @@ fn registry_reports_ready_and_stops_when_asked() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// pamird reaches the same code as the registry, so that it is wired is all
-/// this shows.
-#[test]
-fn daemon_reports_ready() -> Result<(), Box<dyn Error>> {
-    let systemd = Systemd::new()?;
-    let mut daemon = clean(Command::new(get_cargo_bin("pamir")));
-    let daemon = Started(
-        daemon
-            .arg("daemon")
-            .env("NOTIFY_SOCKET", systemd.path())
-            .env("PAMIR_SKIP_MEMORY_LOCK", "1")
-            .stderr(Stdio::piped())
-            .spawn()?,
-    );
-    let word = systemd.word()?;
-    terminate(&daemon)?;
-    let ended = ended(daemon)?;
-    with_settings!({filters => vec![(r#"version="[^"]*""#, r#"version="[version]""#)]}, {
-        assert_snapshot!(format!("{word}\n{ended}"), @r#"
-        READY=1
-        success: true
-        exit_code: 0
-        ----- stderr -----
-         WARN pamir_service_lifecycle::run: memory is not locked, as PAMIR_SKIP_MEMORY_LOCK asks, for a test
-         INFO pamird: started version="[version]"
-         INFO pamird: ready
-         INFO pamir_service_lifecycle::stop: stopping, asked by SIGTERM
-        "#);
-    });
-    Ok(())
-}
-
 /// The relay reaches the same code as the registry, so that it is wired is
 /// all this shows.
 #[test]

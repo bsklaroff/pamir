@@ -18,4 +18,7 @@ include!(concat!(env!("OUT_DIR"), "/control_migrations.rs"));
 pub(crate) const MIGRATIONS: &[Migration] = &[
     // The control role's first schema, with no kind.
     migration!("20261213131243_initial_empty_schema"),
+    // Adds the kinds of Pamir's config, of pods and their specs, and of the
+    // statuses a worker reports.
+    migration!("20261216222347_config_pods_and_statuses"),
 ];

@@ -34,9 +34,9 @@ pub use host_reconciler::{
     HostAction, HostListing, HostReconciler, HostRule, HostSets, HostTableName, RULE_PRIORITY,
 };
 pub use install_checks::{
-    Decision, Device, DropChain, Facts, Firewall, Pamir0, Program, Requested, Service, ServicePlan,
-    Shown, UnitState, decide, drop_chains, pamir0, plan_commands, plan_services, taking,
-    units_shown,
+    Decision, Device, DropChain, Facts, Firewall, NamedIds, Pamir0, Program, Requested, Service,
+    ServicePlan, Shown, UnitState, decide, drop_chains, listed_ids, pamir0, plan_commands,
+    plan_services, primary_gids, subordinate_ids, taking, units_shown,
 };
 pub use namespace::{
     LoopbackChange, NETWALL_PIN, NamespaceError, in_namespace, loopback_changes, make_or_find,
@@ -49,7 +49,9 @@ pub use reading::{
     count_pod_veths, host_address, host_route, host_rule, pod_veth, read_device, read_host,
 };
 pub use resolver::{ExchangeError, ResolverSockets, bind_resolver, receive_sockets, send_sockets};
-pub use settings::{DeviceName, LineError, SETTINGS_PATH, Settings, SettingsError, Uplinks};
+pub use settings::{
+    DeviceName, IdRange, LineError, SETTINGS_PATH, Settings, SettingsError, Uplinks,
+};
 pub use table::{HostTable, NON_PUBLIC, NetwallTable, Opened, Side, disjoint};
 pub use table_reconciler::{
     OwnLoad, TableAction, TableReconciler, TableReport, Transaction, Transactions,

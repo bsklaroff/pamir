@@ -50,11 +50,12 @@ fn network() -> Result<String, Box<dyn Error>> {
 }
 
 /// A pod's start makes its veth, both addresses, and its default route, as the
-/// readings install and pamird make see them, and a second start under the same
-/// id replaces a veth left behind. Its end removes the veth, and the pod's end
-/// with it, and a second end finds nothing to remove. A start into a namespace
-/// that already holds `eth0` is refused with that reason, also where a veth
-/// of the same name was left in the netwall, and that veth is removed.
+/// readings install and pamird make see them, and a second start under the
+/// same name replaces a veth left behind. Its end removes the veth, and the
+/// pod's end with it, and a second end finds nothing to remove. A start into
+/// a namespace that already holds `eth0` is refused with that reason, also
+/// where a veth of the same name was left in the netwall, and that veth is
+/// removed.
 #[test]
 #[ignore = "needs a network namespace of its own: `just test-system`"]
 fn starts_and_ends_a_pods_network() -> Result<(), Box<dyn Error>> {

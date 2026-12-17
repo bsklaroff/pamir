@@ -1,0 +1,82 @@
+// The statuses that a worker reports to the control role: the status of a pod,
+// of the worker itself, and of a namespace's config. A worker builds each from
+// its records and from what it holds in memory, and stores none. The control
+// role stores the last one it was sent.
+//
+// A change to one of these messages needs a migration in the control role.
+syntax = "proto3";
+
+package pamir.records.shared;
+
+import "google/protobuf/timestamp.proto";
+import "pamir/records/shared/pod.proto";
+
+// The status of a pod. The worker builds the status from its own records and
+// sends it whenever the pod changes. The worker does not store it. The control
+// role stores the status as the worker sent it.
+message PodStatus {
+  // The id of the pod.
+  string pod_id = 1;
+  // The generation of the pod that the worker holds. The worker has acted on
+  // every request up to this generation.
+  uint64 generation = 2;
+  // The desired state of the pod that the worker holds.
+  DesiredState desired_state = 3;
+  // The id of the spec that the worker holds as the pod's current spec. The
+  // control role sends the pod's spec when this id differs from the pod's
+  // `spec_id`. It only compares the id, and may hold no spec with this id,
+  // because it keeps only a pod's current spec.
+  string spec_id = 4;
+  // The pod's latest run, as the worker's record of it. It is unset for a
+  // pod that has had no run.
+  PodRun run = 5;
+  // The reason the relay stopped carrying connections for the run, as a
+  // sentence. It is empty unless the relay stopped.
+  string relay_failure = 6;
+  // The time the worker starts the pod's next run. It is set only while a
+  // pod that restarts by itself waits between runs.
+  google.protobuf.Timestamp waiting_until = 7;
+}
+
+// The status of a worker and its host, as the worker reports it. The worker
+// does not store it. The control role stores the status as the worker sent
+// it.
+message WorkerStatus {
+  // The generation of the `WorkerConfig` that the worker holds. It is 0 if
+  // the worker holds none.
+  uint64 generation = 1;
+  // The problems the worker found with that config, one sentence for each.
+  repeated string problems = 2;
+  // The published ports that the relay could not bind.
+  repeated UnboundPort unbound_ports = 3;
+}
+
+// The status of a namespace's config on a worker, as the worker reports it.
+// The worker does not store it. The control role stores the status as the
+// worker sent it.
+message NamespaceStatus {
+  // The namespace's name.
+  string namespace = 1;
+  // The id of the namespace whose config the worker holds. The control role
+  // ignores a status with the id of a namespace that was removed.
+  string namespace_id = 2;
+  // The generation of the namespace's `NamespaceConfig` that the worker
+  // holds.
+  uint64 generation = 3;
+  // The problems the worker found with that config, one sentence for each.
+  repeated string problems = 4;
+  // The number of the block of host ids that the worker gave the namespace.
+  // Block `n` is the 65,536 host ids from `n * 65536`. The ids of the
+  // namespace's pods map into it on that worker.
+  optional uint32 id_block = 5;
+}
+
+// A published port that the relay could not bind.
+message UnboundPort {
+  // The address of the published port.
+  string address = 1;
+  // The port of the published port.
+  uint32 port = 2;
+  // The reason the relay could not bind the port, as a sentence.
+  string message = 3;
+}

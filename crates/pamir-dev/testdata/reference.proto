@@ -53,6 +53,8 @@ message LogsRequest {}
 // A line a job printed, kept under `logs/<job>` as <job>/<stream>.
 message LogLine {
   bytes line = 1;
+  // The line's number, where the job counts its lines.
+  optional uint64 number = 2;
 }
 
 // How far along a job is.

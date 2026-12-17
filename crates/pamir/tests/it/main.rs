@@ -243,6 +243,8 @@ fn install_keeps_the_settings() -> Result<(), Box<dyn Error>> {
         "172.31.0.0/16",
         "--uplinks",
         "eth0, wlan0",
+        "--id-range",
+        "3000041472-3000172543",
         "--low-ports",
         "yes",
     ]);
@@ -263,6 +265,7 @@ fn install_keeps_the_settings() -> Result<(), Box<dyn Error>> {
     # them during every upgrade. pamird reads them when it starts.
     range = 172.31.0.0/16
     uplinks = eth0, wlan0
+    id_range = 3000041472-3000172543
     755 systemd
     755 systemd/system
     755 systemd/system/containerd.service.d
@@ -321,6 +324,7 @@ fn install_keeps_the_settings() -> Result<(), Box<dyn Error>> {
     # them during every upgrade. pamird reads them when it starts.
     range = 172.31.0.0/16
     uplinks = eth0, wlan0
+    id_range = 3000041472-3000172543
     755 systemd
     755 systemd/system
     755 systemd/system/containerd.service.d
@@ -354,7 +358,7 @@ fn install_keeps_the_settings() -> Result<(), Box<dyn Error>> {
         ----- stdout -----
 
         ----- stderr -----
-        error: [root]/etc/pamir/pamird.conf: line 2: `bogus` is not a setting: the settings are `range` and `uplinks`
+        error: [root]/etc/pamir/pamird.conf: line 2: `bogus` is not a setting: the settings are `range`, `uplinks`, and `id_range`
         Nothing was written.
         ");
     });
@@ -1034,6 +1038,7 @@ fn install_writes_where_a_link_leads() -> Result<(), Box<dyn Error>> {
     # them during every upgrade. pamird reads them when it starts.
     range = 172.31.0.0/16
     uplinks = eth9
+    id_range = 2113929216-2130706431
     made where the text alone leads: false
     "
     );

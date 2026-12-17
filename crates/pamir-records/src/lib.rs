@@ -6,4 +6,18 @@
 //! act on the decisions. See `docs/reference/internals/records.md`.
 
 pub mod control;
+pub mod files;
+pub mod limits;
+pub mod shared;
 pub mod worker;
+
+/// The code generated from the schema under `proto/`, one module for each
+/// package, at the path the package's name gives.
+#[expect(
+    unreachable_pub,
+    reason = "prost makes the modules above each package `pub`, and only the packages are \
+              re-exported"
+)]
+mod generated {
+    include!(concat!(env!("OUT_DIR"), "/records.rs"));
+}

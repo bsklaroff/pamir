@@ -9,10 +9,22 @@
 # from its migrations. `pamir-dev check-records` holds them to the schemas the
 # migrations registered, under rules of its own, since a registered schema is
 # an image, which carries no `buf.yaml`.
+#
+# The worker API, under `crates/pamir-worker-api/proto`, is linted here. Its
+# package takes no version, since `REVISION` in that crate is the version that
+# pamird's roles compare. It is held to nothing: both roles are one program of
+# one release, so no message crosses versions. It imports the records' schema.
 version: v2
 modules:
   - path: proto
   - path: crates/pamir-records/proto
+    lint:
+      use:
+        - STANDARD
+        - COMMENTS
+      except:
+        - PACKAGE_VERSION_SUFFIX
+  - path: crates/pamir-worker-api/proto
     lint:
       use:
         - STANDARD

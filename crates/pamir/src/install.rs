@@ -30,7 +30,8 @@ use std::{
 use pamir_netwall::{
     Decision, Facts, Family, NETWALL_PIN, NetlinkError, Program, Requested, SETTINGS_PATH, Service,
     ServicePlan, Settings, Shown, Socket, count_pod_veths, decide, drop_chains, in_namespace,
-    pamir0, plan_commands, plan_services, read_device, read_host, units_shown,
+    listed_ids, pamir0, plan_commands, plan_services, primary_gids, read_device, read_host,
+    subordinate_ids, units_shown,
 };
 use pamir_state_files::RELAY_USER;
 use rustix::{
@@ -500,9 +501,10 @@ fn found(root: &OwnedFd, path: &Path) -> io::Result<bool> {
 }
 
 /// Reads the facts behind install's decision: the host's addresses, routes, and
-/// devices, whose `pamir0` there is, the pods' veths in the netwall, the
-/// forward chains of other programs, whether `nft` is there, and whether
-/// this program is `/usr/local/bin/pamir`.
+/// devices, whose `pamir0` there is, the pods' veths in the netwall, the ids
+/// of the host's accounts, groups, and subordinate ranges, the forward chains
+/// of other programs, whether `nft` is there, and whether this program is
+/// `/usr/local/bin/pamir`.
 fn read_facts() -> Result<Facts, String> {
     let netlink = |error: NetlinkError| format!("reading the host: {error}");
     let mut socket = Socket::open(Family::Route, 0).map_err(|error| error.to_string())?;
@@ -547,6 +549,7 @@ fn read_facts() -> Result<Facts, String> {
         },
         None => (Vec::new(), None),
     };
+    let passwd = host_file("/etc/passwd")?;
     let program = match fs::metadata(PROGRAM) {
         Err(_) => Program::Missing,
         Ok(installed) => match fs::metadata("/proc/self/exe") {
@@ -558,12 +561,32 @@ fn read_facts() -> Result<Facts, String> {
         host,
         pamir0: pamir0(host_pamir0, netwall_up),
         pod_veths,
+        uids: listed_ids(&passwd),
+        gids: [listed_ids(&host_file("/etc/group")?), primary_gids(&passwd)].concat(),
+        subordinate_uids: subordinate_ids(&host_file("/etc/subuid")?),
+        subordinate_gids: subordinate_ids(&host_file("/etc/subgid")?),
         drop_chains: chains,
         chains_unread,
         nft: nft.is_some(),
         program,
         read: true,
     })
+}
+
+/// The text of the machine's file at `path`, or none where it is missing.
+fn host_file(path: &str) -> Result<String, String> {
+    let fail = |error: io::Error| format!("{path}: {error}");
+    let opened = match open(
+        path,
+        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) {
+        Ok(opened) => opened,
+        Err(Errno::NOENT) => return Ok(String::new()),
+        Err(error) => return Err(fail(error.into())),
+    };
+    let (bytes, _) = read_file(opened).map_err(fail)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// `nft` where pamird's unit finds it: an executable file in a directory of

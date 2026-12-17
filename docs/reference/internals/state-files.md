@@ -28,7 +28,7 @@ read and watch the directories themselves. netshim reads none of these files.
 | `status::Machine` | `/run/pamir/relay-status` | `machine.json` | from the relay to pamird: the host's published ports the relay could not bind |
 
 A `<run_number>` numbers one run of a pod. pamird takes it from a counter it keeps for the whole
-node, so no two runs share one, even under a reused id.
+node, so no two runs share one, even under a reused name.
 
 ## What each file holds
 
@@ -73,13 +73,13 @@ From pamird to the relay: what the relay needs to carry one pod's connections.
 | Field | Value | Meaning |
 |---|---|---|
 | `run_number` | decimal digits, as a string, so that a reader that holds numbers as doubles keeps all 64 bits | the run the file describes, and a file with another run number is a new run of the pod |
-| `namespace`, `pod` | names | the pod's namespace and id, matching the file's name |
+| `namespace`, `pod` | names | the pod's namespace and name, matching the file's name |
 | `manager` | `operator` or `tenant` | an operator pod, managed through the admin socket, or a tenant pod, managed through its namespace's management API |
 | `labels` | `[key, value]` pairs, sorted by key | the pod's labels, and a caller given by labels admits a pod that carries every label it names |
 | `netshim_wire_format` | a number, or `null` | the wire format version the pod's netshim speaks, or `null` for a pod with no netshim and so no sockets |
 | `egress_proxy` | `{"pod", "listener"}`, or `null` | the listener in another pod that receives this pod's outbound connections, under transparent egress |
 | `listeners` | `{"name", "form", "callers"}` each, sorted by name | the sockets the pod serves, each a `path` or a `port`, and `callers` says which other pods may open each |
-| a caller | `{"manager", "name"}` or `{"manager", "labels"}` | one pod by id, or every pod of that kind that carries all the labels |
+| a caller | `{"manager", "name"}` or `{"manager", "labels"}` | one pod by name, or every pod of that kind that carries all the labels |
 | `upstreams` | `{"name", "to"}` each, sorted by name | the sockets the pod opens elsewhere |
 | an upstream's `to` | `{"pod", "listener"}`, `{"listeners": <name>}`, `{"namespace": "api"}`, or `{"namespace": "registry"}` | one pod's listener, every listener of that name whose callers admit this pod, or the namespace's management API or registry |
 | `containers` | names, sorted | the pod's containers, whose output and errors the relay reads from a named pipe each |
@@ -182,8 +182,8 @@ containerd keeps its data.
 | Field | Value | Meaning |
 |---|---|---|
 | `reserve_bytes` | bytes | the free space the image store keeps back, and the registry refuses a push while less is free |
-| `content_directory` | an absolute path | where containerd keeps its content |
-| `snapshots_directory` | an absolute path | where containerd keeps its snapshots |
+| `content_directory` | a [host path](identifiers.md#host-paths) | where containerd keeps its content |
+| `snapshots_directory` | a [host path](identifiers.md#host-paths) | where containerd keeps its snapshots |
 
 ### `status::Status`
 
@@ -227,32 +227,32 @@ match, so it never mistakes the answer to an older file for the answer to the cu
 
 A caller list says which pods may open a socket. A pod's listeners each have one, and so do a
 namespace's management API and registry. Each entry names a kind of pod, and then one pod of that
-kind by its id, or every pod of that kind that carries a set of labels:
+kind by its name, or every pod of that kind that carries a set of labels:
 
 | Entry | Admits |
 |---|---|
-| `{"manager": "operator", "name": <id>}` | the operator pod with that id |
+| `{"manager": "operator", "name": <name>}` | the operator pod with that name |
 | `{"manager": "operator", "labels": [...]}` | every operator pod that carries all the labels |
-| `{"manager": "tenant", "name": <id>}` | the tenant pod with that id |
+| `{"manager": "tenant", "name": <name>}` | the tenant pod with that name |
 | `{"manager": "tenant", "labels": [...]}` | every tenant pod that carries all the labels |
 
-A pod is admitted if it matches any entry, so a list admits several pods by id with an entry for
+A pod is admitted if it matches any entry, so a list admits several pods by name with an entry for
 each. Within one entry, the pod must carry every label.
 
-The kind is part of every entry because whoever makes a pod chooses its id and labels. Only root
+The kind is part of every entry because whoever makes a pod chooses its name and labels. Only root
 makes operator pods, through the admin socket. Whoever has access to a namespace's management API
-makes tenant pods, with any id or labels. Without the kind, an entry for the pod named `server`
-would admit a tenant pod given that id once the operator pod is gone, and an entry for pods labeled
-`role=router` would admit any tenant pod given that label. With it, no tenant pod matches an entry
-for operator pods. A socket that admits both kinds has an entry for each.
+makes tenant pods, with any name or labels. Without the kind, an entry for the pod named `server`
+would admit a tenant pod given that name once the operator pod is gone, and an entry for pods
+labeled `role=router` would admit any tenant pod given that label. With it, no tenant pod matches an
+entry for operator pods. A socket that admits both kinds has an entry for each.
 
 ## Size limits
 
 | File | At most |
 |---|---|
-| `relay::Pod`, `relay::Namespace`, `relay::Machine`, `registry::Namespace`, and `registry::Machine` | 256 KiB |
+| `relay::Pod`, `relay::Namespace`, `relay::Machine`, `registry::Namespace`, and `registry::Machine` | 1 MiB |
 | `status::Status` | 4 KiB |
-| `status::Machine` | 256 KiB |
+| `status::Machine` | 4 MiB, since the relay can report a reason for each of the 1,024 published ports |
 | a status's reason | 1,024 bytes of printable ASCII |
 
 A writer refuses to make a file over its limit, and a reader refuses to read one. Lists have no

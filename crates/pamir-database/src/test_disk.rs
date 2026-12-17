@@ -6,7 +6,7 @@ use std::{
     fs::File,
     os::unix::fs::MetadataExt,
     sync::{
-        Arc, Mutex, PoisonError,
+        Arc, Condvar, Mutex, MutexGuard, PoisonError,
         atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{Receiver, Sender, channel},
     },
@@ -35,8 +35,19 @@ struct State {
     /// The sender a held sync tells the test through, while new files are
     /// held.
     hold: Mutex<Option<Sender<()>>>,
+    stall: Mutex<Stall>,
+    /// Told when a stall ends.
+    stall_ended: Condvar,
     /// Each file the disk has met, by its device and inode.
     files: Mutex<HashMap<(u64, u64), Met>>,
+}
+
+/// A disk that takes a long time over its syncs.
+#[derive(Debug, Default)]
+struct Stall {
+    stalled: bool,
+    /// Whether a sync waits for the stall to end.
+    waited_for: bool,
 }
 
 /// A file the disk has met.
@@ -90,6 +101,40 @@ impl TestDisk {
         }
         *self.0.hold.lock().unwrap_or_else(PoisonError::into_inner) = Some(held);
         receiver
+    }
+
+    /// From now, every sync waits until [`TestDisk::go_on`], as the syncs of a
+    /// disk busy with other writes do.
+    pub fn stall(&self) {
+        self.stall_state().stalled = true;
+    }
+
+    /// Whether a sync waits for the stall to end, so that a test can tell when
+    /// a change has reached the disk.
+    pub fn stalls_a_sync(&self) -> bool {
+        self.stall_state().waited_for
+    }
+
+    /// Ends a stall.
+    pub fn go_on(&self) {
+        *self.stall_state() = Stall::default();
+        self.0.stall_ended.notify_all();
+    }
+
+    pub(crate) fn wait_out_stall(&self) {
+        let mut stall = self.stall_state();
+        while stall.stalled {
+            stall.waited_for = true;
+            stall = self
+                .0
+                .stall_ended
+                .wait(stall)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    fn stall_state(&self) -> MutexGuard<'_, Stall> {
+        self.0.stall.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// How many syncs the disk has taken, from every file on it.

@@ -11,8 +11,13 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+imbl.workspace = true
 pamir-database.workspace = true
+pamir-identifiers.workspace = true
+pamir-netwall.workspace = true
+pamir-state-files.workspace = true
 prost.workspace = true
+prost-types.workspace = true
 
 [build-dependencies]
 prost.workspace = true

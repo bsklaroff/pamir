@@ -7,7 +7,7 @@
 
 use std::{
     fmt::{self, Display, Formatter},
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     str::FromStr,
 };
 
@@ -90,7 +90,7 @@ pub struct Namespace {
 
 impl Namespace {
     /// The most bytes a namespace's file has.
-    pub const MAXIMUM_LENGTH: usize = 256 * 1024;
+    pub const MAXIMUM_LENGTH: usize = 1024 * 1024;
 
     /// Sorts the keys by id. Fails if two have one id, if an id is empty or
     /// holds a control character, or if a key is empty or holds a NUL. A
@@ -195,14 +195,9 @@ pub struct Machine {
 
 impl Machine {
     /// The most bytes the machine's file has.
-    pub const MAXIMUM_LENGTH: usize = 256 * 1024;
+    pub const MAXIMUM_LENGTH: usize = 1024 * 1024;
 
-    /// The most bytes of a directory's path. Linux's `PATH_MAX` is 4,096 with
-    /// the NUL at the end of a path.
-    pub const MAXIMUM_PATH_LENGTH: usize = 4095;
-
-    /// Fails if a directory's path is not absolute, holds `..` or a NUL, is
-    /// longer than [`Self::MAXIMUM_PATH_LENGTH`], or is not UTF-8.
+    /// Fails if a directory's path is not a [`name::HostPath`].
     pub fn new(parts: MachineParts) -> Result<Self, ShapeError> {
         Ok(Self {
             reserve_bytes: parts.reserve_bytes,
@@ -260,22 +255,11 @@ impl Machine {
 
 /// Checks a directory's path, and gives it as the text a file holds.
 fn directory(field: &'static str, path: PathBuf) -> Result<String, ShapeError> {
-    let no_parent = path.components().all(|component| match component {
-        Component::ParentDir => false,
-        Component::Prefix(_) | Component::RootDir | Component::CurDir | Component::Normal(_) => {
-            true
-        }
-    });
-    let fits = path.is_absolute()
-        && no_parent
-        && path.as_os_str().len() <= Machine::MAXIMUM_PATH_LENGTH
-        && !path.as_os_str().as_encoded_bytes().contains(&0);
-    if !fits {
-        return Err(ShapeError::Path { field });
-    }
-    path.into_os_string()
-        .into_string()
-        .map_err(|_| ShapeError::Path { field })
+    let parsed = path
+        .to_str()
+        .and_then(|text| text.parse::<name::HostPath>().ok())
+        .ok_or(ShapeError::Path { field })?;
+    Ok(parsed.as_str().to_owned())
 }
 
 #[derive(Serialize, Deserialize)]

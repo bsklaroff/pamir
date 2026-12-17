@@ -308,7 +308,7 @@ fn works_out_nodeaddrs() -> Result<(), Box<dyn Error>> {
 
 /// Each form of an opening gives its entries: one operator pod's address
 /// while it runs, a namespace's blocks, and the whole range. An opening for
-/// an operator pod gives nothing for a tenant pod of the same id, nor for a
+/// an operator pod gives nothing for a tenant pod of the same name, nor for a
 /// pod that is not running.
 #[test]
 fn works_out_opened() -> Result<(), Box<dyn Error>> {

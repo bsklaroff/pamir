@@ -64,9 +64,10 @@ use crate::{
     watch::Watch,
 };
 
-/// The most bytes a definitions file may have. A pod's file for the relay may
-/// have as many, and it lists the same listeners and upstreams with more bytes
-/// to each, so netshim never refuses a pod that pamird and the relay took.
+/// The most bytes a definitions file may have. pamird takes a pod of at most
+/// 512 listeners and upstreams together, and each has a definition of a few
+/// bytes and a name of at most 29, so the largest file is a small part of
+/// this, and netshim never refuses a pod that pamird took.
 pub const MAXIMUM_DEFINITIONS_LENGTH: u64 = 256 * 1024;
 
 /// The size of each pipe netshim makes where the pod's kernel is its own. Under

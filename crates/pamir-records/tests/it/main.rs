@@ -1,6 +1,10 @@
 //! Integration tests of `pamir-records`: each role's records opened
 //! as a store, and the rules that hold across both roles.
 
+mod control;
+mod files;
+mod worker;
+
 use std::{error::Error, fmt::Write, ops::Range};
 
 use insta::assert_snapshot;

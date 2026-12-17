@@ -7,6 +7,9 @@
 //! netshim does not depend on this crate. It runs in a pod, where there is
 //! no systemd and no lock, and keeps its crates few.
 
+mod backoff;
+mod clock;
+pub mod directories;
 mod job_thread;
 mod log;
 mod memory;
@@ -16,6 +19,8 @@ mod stop;
 mod systemd;
 mod watch;
 
+pub use backoff::Backoff;
+pub use clock::Clock;
 #[cfg(feature = "test-threads")]
 pub use job_thread::TestThreads;
 pub use job_thread::{JobThread, JobThreadEnded, Jobs, Threads};

@@ -241,6 +241,16 @@ impl<R: Records> Database<R> {
         self.snapshots.borrow().clone()
     }
 
+    /// Each snapshot of the state, as each commit that stores something
+    /// publishes it, before it answers the commit's changes. A receiver
+    /// remembers the last snapshot it saw, so its `changed` resolves at once
+    /// where a commit came since, however late it is awaited. A new receiver
+    /// has seen none, so its first `changed` resolves at once. It ends with the
+    /// store.
+    pub fn watch(&self) -> watch::Receiver<Snapshot<R::State>> {
+        self.snapshots.clone()
+    }
+
     /// Resolves if the store fails, and never otherwise. pamird awaits it
     /// beside its request to stop, and ends with it.
     pub async fn failed(&self) -> DatabaseFailed {

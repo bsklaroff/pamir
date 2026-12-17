@@ -6,7 +6,9 @@ use std::{
     fmt::{self, Display, Formatter},
 };
 
-use crate::{RunNumber, registry};
+use pamir_identifiers::HostPathError;
+
+use crate::RunNumber;
 
 /// The most bytes a status's reason has. A refusal's text is held to it too.
 pub(crate) const REASON_LENGTH: usize = 1024;
@@ -175,8 +177,7 @@ pub enum ShapeError {
     /// A key's id is empty or holds a control character, or the key is empty
     /// or holds a NUL.
     Key,
-    /// A path is not absolute, holds `..` or a NUL, is too long, or is not
-    /// UTF-8.
+    /// A path is not a [`pamir_identifiers::HostPath`].
     Path { field: &'static str },
 }
 
@@ -202,12 +203,7 @@ impl Display for ShapeError {
             Self::Key => formatter.write_str(
                 "a key's id is text with no control character, and its key is text with no NUL",
             ),
-            Self::Path { field } => write!(
-                formatter,
-                "`{field}` is not an absolute UTF-8 path of at most {} bytes with no `..` and \
-                 no NUL",
-                registry::Machine::MAXIMUM_PATH_LENGTH
-            ),
+            Self::Path { field } => write!(formatter, "`{field}`: {HostPathError}"),
         }
     }
 }

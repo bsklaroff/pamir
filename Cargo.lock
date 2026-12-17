@@ -863,6 +863,22 @@ dependencies = [
 [[package]]
 name = "pamir-control"
 version = "0.0.0"
+dependencies = [
+ "insta",
+ "pamir-database",
+ "pamir-identifiers",
+ "pamir-records",
+ "pamir-service-lifecycle",
+ "pamir-state-files",
+ "pamir-worker-api",
+ "prost-types",
+ "rustix",
+ "tempfile",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tracing",
+]
 
 [[package]]
 name = "pamir-database"
@@ -954,9 +970,13 @@ dependencies = [
 name = "pamir-records"
 version = "0.0.0"
 dependencies = [
+ "imbl",
  "insta",
  "pamir-database",
+ "pamir-identifiers",
+ "pamir-netwall",
  "pamir-service-lifecycle",
+ "pamir-state-files",
  "prost",
  "prost-build",
  "prost-types",
@@ -1020,20 +1040,63 @@ name = "pamir-worker"
 version = "0.0.0"
 dependencies = [
  "insta",
+ "pamir-database",
+ "pamir-identifiers",
  "pamir-netwall",
+ "pamir-records",
+ "pamir-service-lifecycle",
  "pamir-state-files",
+ "pamir-worker-api",
+ "prost-types",
  "rustix",
  "tempfile",
  "tokio",
+ "tokio-stream",
+ "tonic",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "pamir-worker-api"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "hyper",
+ "hyper-util",
+ "insta",
+ "pamir-database",
+ "pamir-records",
+ "pamir-state-files",
+ "prost",
+ "prost-types",
+ "protox",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
+ "tower-service",
 ]
 
 [[package]]
 name = "pamird"
 version = "0.0.0"
 dependencies = [
+ "hyper",
+ "insta",
+ "pamir-control",
+ "pamir-database",
+ "pamir-netwall",
+ "pamir-records",
  "pamir-service-lifecycle",
+ "pamir-state-files",
+ "pamir-worker",
+ "pamir-worker-api",
+ "prost-types",
+ "rustix",
+ "tempfile",
+ "tokio",
  "tracing",
 ]
 

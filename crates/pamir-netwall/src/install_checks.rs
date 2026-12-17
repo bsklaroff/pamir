@@ -4,11 +4,11 @@
 //! reports its findings and goes on. A refusal comes before it writes
 //! anything.
 
-use std::fmt::Display;
+use std::fmt::{self, Display, Formatter};
 
 use crate::{
-    DeviceName, HostState, NON_PUBLIC, Prefix, Range, Settings, Uplinks, merge, nodeaddrs,
-    unusable_uplinks, uplinks, values::PAMIR0,
+    DeviceName, HostState, IdRange, NON_PUBLIC, Prefix, Range, Settings, Uplinks, merge, nodeaddrs,
+    settings::decimal, unusable_uplinks, uplinks, values::PAMIR0,
 };
 
 /// Whose `pamir0` the host has.
@@ -151,6 +151,81 @@ pub enum Program {
     Other,
 }
 
+/// Host ids that a line of `/etc/passwd`, `/etc/group`, `/etc/subuid`, or
+/// `/etc/subgid` gives a name: an account's uid, a group's gid, or a
+/// subordinate range.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedIds {
+    /// The name the line gives.
+    pub name: String,
+    /// The first id.
+    pub first: u32,
+    /// The last id, the first again for an account or a group.
+    pub last: u32,
+}
+
+impl Display for NamedIds {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        if self.first == self.last {
+            write!(formatter, "{} ({})", self.name, self.first)
+        } else {
+            write!(formatter, "{} ({}-{})", self.name, self.first, self.last)
+        }
+    }
+}
+
+/// The id of each line of `/etc/passwd` or `/etc/group`, its third field in
+/// both, under the line's name. glibc skips a comment, and a line of NIS's
+/// that begins with `+` or `-`, whatever their fields hold, so those name no
+/// id here either, nor does a line without a decimal id.
+pub fn listed_ids(text: &str) -> Vec<NamedIds> {
+    field_ids(text, 1)
+}
+
+/// The primary gid of each account of `/etc/passwd`, its fourth field, under
+/// the account's name, read as [`listed_ids`] reads the uid.
+pub fn primary_gids(passwd: &str) -> Vec<NamedIds> {
+    field_ids(passwd, 2)
+}
+
+/// The id in the field `after_name` fields after the name, from 0, of each
+/// line of `/etc/passwd` or `/etc/group` that names one, under the line's
+/// name.
+fn field_ids(text: &str, after_name: usize) -> Vec<NamedIds> {
+    text.lines()
+        .filter(|line| !line.trim_start().starts_with(['#', '+', '-']))
+        .filter_map(|line| {
+            let mut fields = line.split(':');
+            let name = fields.next()?;
+            let id = decimal(fields.nth(after_name)?)?;
+            Some(NamedIds {
+                name: name.to_owned(),
+                first: id,
+                last: id,
+            })
+        })
+        .collect()
+}
+
+/// The range of each line of `/etc/subuid` or `/etc/subgid`,
+/// `name:first:count`, under the line's name. A line that is not of that
+/// form, or counts no ids, names none. A range past the last id ends there.
+pub fn subordinate_ids(text: &str) -> Vec<NamedIds> {
+    text.lines()
+        .filter_map(|line| {
+            let mut fields = line.split(':');
+            let (name, first, count) = (fields.next()?, fields.next()?, fields.next()?);
+            let first = decimal(first)?;
+            let count = decimal(count)?.checked_sub(1)?;
+            Some(NamedIds {
+                name: name.to_owned(),
+                first,
+                last: first.saturating_add(count),
+            })
+        })
+        .collect()
+}
+
 /// The facts install read of the host. Under a root other than `/` it reads
 /// nothing, and the facts are empty.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -161,6 +236,14 @@ pub struct Facts {
     pub pamir0: Pamir0,
     /// The pods' veths in the netwall.
     pub pod_veths: usize,
+    /// The accounts' uids, from `/etc/passwd`.
+    pub uids: Vec<NamedIds>,
+    /// The groups' gids, from `/etc/group`.
+    pub gids: Vec<NamedIds>,
+    /// The subordinate uids, from `/etc/subuid`.
+    pub subordinate_uids: Vec<NamedIds>,
+    /// The subordinate gids, from `/etc/subgid`.
+    pub subordinate_gids: Vec<NamedIds>,
     /// The forward chains of other programs with a policy of drop.
     pub drop_chains: Vec<DropChain>,
     /// The reason the chains could not be listed, where they could not.
@@ -181,6 +264,8 @@ pub struct Requested {
     pub range: Option<Range>,
     /// The node's uplinks.
     pub uplinks: Option<Uplinks>,
+    /// The node's id range.
+    pub id_range: Option<IdRange>,
     /// Whether the relay may bind a port below 1,024.
     pub low_ports: Option<bool>,
 }
@@ -461,6 +546,15 @@ pub fn decide(
             facts.pod_veths
         ));
     }
+    // A settings file that names no id range keeps none, so the default is
+    // checked as if it were chosen now.
+    let kept_id_range = file.and_then(|settings| settings.id_range);
+    let id_range = requested
+        .id_range
+        .or(kept_id_range)
+        .unwrap_or(IdRange::DEFAULT);
+    let kept = requested.id_range.is_none() && kept_id_range.is_some();
+    check_ids(facts, id_range, kept, &mut refusals, &mut reports);
     let settings = Settings {
         range,
         uplinks: requested
@@ -468,6 +562,7 @@ pub fn decide(
             .clone()
             .or_else(|| file.map(|settings| settings.uplinks.clone()))
             .unwrap_or(Uplinks::DefaultRoutes),
+        id_range: Some(id_range),
     };
     if facts.read {
         check_host(facts, &settings, &mut refusals, &mut reports);
@@ -477,6 +572,67 @@ pub fn decide(
         low_ports: requested.low_ports.unwrap_or(low_ports_found),
         refusals,
         reports,
+    }
+}
+
+/// Refuses an id range that holds an account's uid or a group's gid, since a
+/// pod's process would then share an id with that account or group, and
+/// could reach the files it owns, however the range came to be chosen. An id
+/// range that a subordinate range overlaps is refused where it is named or
+/// is the default, and only reported where `pamird.conf` keeps it, as a
+/// kept address range that a route has taken since is. A subordinate range
+/// is only handed out, and clashes only where its ids are used, while a
+/// refusal would keep the operator from upgrading until every pod stops.
+fn check_ids(
+    facts: &Facts,
+    id_range: IdRange,
+    kept: bool,
+    refusals: &mut Vec<String>,
+    reports: &mut Vec<String>,
+) {
+    for (held, what, file, subordinate) in [
+        (&facts.uids, "holds the uid of", "/etc/passwd", false),
+        (
+            &facts.gids,
+            "holds the gid of",
+            "/etc/group or /etc/passwd",
+            false,
+        ),
+        (
+            &facts.subordinate_uids,
+            "overlaps the subordinate uids of",
+            "/etc/subuid",
+            true,
+        ),
+        (
+            &facts.subordinate_gids,
+            "overlaps the subordinate gids of",
+            "/etc/subgid",
+            true,
+        ),
+    ] {
+        // An account and its own group often have one name and one id.
+        let mut inside: Vec<&NamedIds> = Vec::new();
+        for ids in held {
+            if ids.first <= id_range.last()
+                && id_range.first() <= ids.last
+                && !inside.contains(&ids)
+            {
+                inside.push(ids);
+            }
+        }
+        if inside.is_empty() {
+            continue;
+        }
+        let finding = format!(
+            "the id range {id_range} {what} {}, from {file}: name another with --id-range",
+            list(&inside)
+        );
+        if subordinate && kept {
+            reports.push(finding);
+        } else {
+            refusals.push(finding);
+        }
     }
 }
 
@@ -638,7 +794,7 @@ fn wide_devices(host: &HostState, uplinks: &[DeviceName]) -> Vec<(String, u64)> 
     found
 }
 
-/// Prefixes or device names as a list of text.
+/// Prefixes, device names, or named ids as a list of text.
 fn list(items: &[impl Display]) -> String {
     items
         .iter()

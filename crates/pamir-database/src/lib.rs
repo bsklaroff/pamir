@@ -7,6 +7,7 @@
 //! wait together share one commit and its syncs. See
 //! `docs/reference/internals/database.md`.
 
+mod changes;
 mod database;
 mod disk;
 mod file;
@@ -16,6 +17,7 @@ mod store;
 mod test_disk;
 mod thread;
 
+pub use changes::{Answer, Changes, Role, answers, follow};
 pub use database::{
     ChangeFuture, Database, DatabaseFailed, NotStored, Outcome, Settings, Snapshot,
 };

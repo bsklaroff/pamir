@@ -1,5 +1,6 @@
-//! Writes the API's reference from the comments in its schema, as a page of
-//! the documentation.
+//! Writes a reference page of the documentation from the comments in a
+//! schema: the API's, and the internal ones of pamird's records and of the
+//! worker API.
 
 use std::{
     error::Error,
@@ -12,14 +13,56 @@ use prost_reflect::{
     ServiceDescriptor,
 };
 
-/// Renders the reference for every `.proto` file under `proto_root`.
-pub(crate) fn generate(proto_root: &Path) -> Result<String, Box<dyn Error>> {
+/// A page of reference, and the schema it is written from.
+pub(crate) struct Page<'a> {
+    /// The page's title.
+    pub(crate) title: &'a str,
+    /// The paragraph under the title, if the page has one.
+    pub(crate) introduction: Option<&'a str>,
+    /// The root of the schema. Every `.proto` file under it is rendered.
+    pub(crate) root: PathBuf,
+    /// The other schema that the files import, if they import one.
+    pub(crate) imports: Option<Imports<'a>>,
+}
+
+/// A schema that a page's own schema imports, which another page renders.
+pub(crate) struct Imports<'a> {
+    /// The root of the schema.
+    pub(crate) root: PathBuf,
+    /// The page that renders it, as a link from this one.
+    pub(crate) page: &'a str,
+}
+
+/// Renders `page` from every `.proto` file under its root.
+pub(crate) fn generate(page: &Page<'_>) -> Result<String, Box<dyn Error>> {
     let mut files = Vec::new();
-    find_schema_files(proto_root, proto_root, &mut files)?;
+    find_schema_files(&page.root, &page.root, &mut files)?;
     files.sort();
-    let descriptors = protox::compile(&files, [proto_root])?;
+    let mut roots = vec![&page.root];
+    roots.extend(page.imports.as_ref().map(|imports| &imports.root));
+    let descriptors = protox::compile(&files, roots)?;
     let pool = DescriptorPool::from_file_descriptor_set(descriptors)?;
-    Ok(render(&pool, &files))
+    let rendered = render(&pool, &files, page.title, page.introduction);
+    Ok(match &page.imports {
+        Some(imports) => link_elsewhere(&rendered, imports.page),
+        None => rendered,
+    })
+}
+
+/// Sends each link of a page to a type that it has no section for to `other`,
+/// the page that has one.
+fn link_elsewhere(rendered: &str, other: &str) -> String {
+    let mut parts = rendered.split("](#");
+    let mut page = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let name = part.split(')').next().unwrap_or_default();
+        let here = rendered.contains(&format!("<a id=\"{name}\">"));
+        page.push_str("](");
+        page.push_str(if here { "" } else { other });
+        page.push('#');
+        page.push_str(part);
+    }
+    page
 }
 
 /// Collects the `.proto` files under `directory`, as paths from `proto_root`.
@@ -42,11 +85,19 @@ fn find_schema_files(
     Ok(())
 }
 
-/// Renders the page for `files`, leaving out the files they import. A
-/// package's files are rendered together, whatever order they compile in,
-/// so that each package is one section.
-fn render(pool: &DescriptorPool, files: &[PathBuf]) -> String {
-    let mut page = String::from("<!-- This file is generated. DO NOT EDIT -->\n\n# API\n");
+/// Renders the page titled `title` for `files`, leaving out the files they
+/// import. A package's files are rendered together, whatever order they
+/// compile in, so that each package is one section.
+fn render(
+    pool: &DescriptorPool,
+    files: &[PathBuf],
+    title: &str,
+    introduction: Option<&str>,
+) -> String {
+    let mut page = format!("<!-- This file is generated. DO NOT EDIT -->\n\n# {title}\n");
+    if let Some(introduction) = introduction {
+        push_paragraph(&mut page, introduction);
+    }
     let mut rendered: Vec<FileDescriptor> = pool
         .files()
         .filter(|file| {
@@ -250,6 +301,8 @@ fn field_type(field: &FieldDescriptor) -> String {
     let kind = kind_name(&field.kind(), &file);
     if field.is_list() {
         format!("repeated {kind}")
+    } else if field.field_descriptor_proto().proto3_optional() {
+        format!("optional {kind}")
     } else {
         kind
     }
@@ -318,7 +371,7 @@ mod tests {
     use insta::assert_snapshot;
     use prost_reflect::DescriptorPool;
 
-    use super::render;
+    use super::{link_elsewhere, render};
 
     /// A schema with one of everything renders each as the page shows it.
     /// Every heading has an anchor of its own, though a call, a message, and
@@ -331,7 +384,7 @@ mod tests {
         let descriptors =
             protox::compile(&files, [concat!(env!("CARGO_MANIFEST_DIR"), "/testdata")])?;
         let pool = DescriptorPool::from_file_descriptor_set(descriptors)?;
-        assert_snapshot!(render(&pool, &files), @r#"
+        assert_snapshot!(render(&pool, &files, "API", None), @r#"
         <!-- This file is generated. DO NOT EDIT -->
 
         # API
@@ -456,6 +509,7 @@ mod tests {
         | Field | Type | Description |
         |---|---|---|
         | `line` | `bytes` |  |
+        | `number` | optional `uint64` | The line's number, where the job counts its lines. |
 
         <a id="example.v1.Phase"></a>
 
@@ -467,6 +521,47 @@ mod tests {
         |---|---|---|
         | `PHASE_UNSPECIFIED` | 0 | Not said. |
         | `PHASE_RUNNING` | 1 |  |
+        "#);
+        Ok(())
+    }
+
+    /// A page of one file of a schema links to its own types on the page, and
+    /// to every other on the page that renders them, whichever package each is
+    /// in.
+    #[test]
+    fn links_to_types_on_another_page() -> Result<(), Box<dyn Error>> {
+        let files = ["more.proto"].map(PathBuf::from);
+        let descriptors =
+            protox::compile(&files, [concat!(env!("CARGO_MANIFEST_DIR"), "/testdata")])?;
+        let pool = DescriptorPool::from_file_descriptor_set(descriptors)?;
+        let page = render(&pool, &files, "More", None);
+        assert_snapshot!(link_elsewhere(&page, "other.md"), @r#"
+        <!-- This file is generated. DO NOT EDIT -->
+
+        # More
+
+        ## example.v1
+
+        <a id="example.v1.StartRequestLabel"></a>
+
+        ### StartRequestLabel
+
+        Reads as the label inside StartRequest does, and as the call Logs does.
+
+        | Field | Type | Description |
+        |---|---|---|
+        | `job` | [`example.node.v1.Job`](other.md#example.node.v1.Job) | A node's record of a job, whose type shares its name with a message here. |
+        | `logs` | [`Logs`](#example.v1.Logs) | What it printed. |
+
+        <a id="example.v1.Logs"></a>
+
+        ### Logs
+
+        What a job printed.
+
+        | Field | Type | Description |
+        |---|---|---|
+        | `lines` | repeated [`LogLine`](other.md#example.v1.LogLine) | Each line. |
         "#);
         Ok(())
     }

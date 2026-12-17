@@ -5,7 +5,7 @@ use pamir_netlink_messages::route::Link;
 use pamir_netwall::{pod_veth, veth_name};
 
 /// A veth's name is `pmr` and twelve hex digits of a SHA-256 of the
-/// namespace and the pod's id, so two pods whose names differ only in where
+/// namespace and the pod's name, so two pods whose names differ only in where
 /// a `-` falls get two names, and every name fits 15 characters.
 #[test]
 fn names_a_pods_veth() -> Result<(), Box<dyn Error>> {

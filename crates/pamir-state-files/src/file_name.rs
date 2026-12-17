@@ -16,7 +16,7 @@ use pamir_identifiers::{NameError, Namespace, PodName};
 const ENDING: &str = ".json";
 
 /// The number of one run of a pod. No two runs on a node share one, not even
-/// two under an id whose pod was removed between them, so a run number is
+/// two under a name whose pod was removed between them, so a run number is
 /// taken from a count for the whole node and not for the pod.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RunNumber(u64);

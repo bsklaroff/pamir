@@ -162,7 +162,7 @@ pub struct Upstream {
 /// The parts of a pod's file, before [`Pod::new`] checks them.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PodParts {
-    /// The pod's namespace, its id, and its run number. The run's socket
+    /// The pod's namespace, its name, and its run number. The run's socket
     /// directory, its FIFOs, its output, and its status are each named by it.
     pub run: Run,
     pub manager: Manager,
@@ -187,7 +187,7 @@ pub struct Pod(PodParts);
 
 impl Pod {
     /// The most bytes a pod's file has.
-    pub const MAXIMUM_LENGTH: usize = 256 * 1024;
+    pub const MAXIMUM_LENGTH: usize = 1024 * 1024;
 
     /// Sorts the listeners, the upstreams, and the containers. Fails if any two
     /// of the listeners and upstreams share a name, since they share
@@ -322,7 +322,7 @@ pub struct Namespace(NamespaceParts);
 
 impl Namespace {
     /// The most bytes a namespace's file has.
-    pub const MAXIMUM_LENGTH: usize = 256 * 1024;
+    pub const MAXIMUM_LENGTH: usize = 1024 * 1024;
 
     /// Sorts the callers, and keeps the resolvers in their order. Fails if a
     /// list repeats an entry, or if `system` names a caller of a management
@@ -462,7 +462,7 @@ pub struct Machine {
 
 impl Machine {
     /// The most bytes the machine's file has.
-    pub const MAXIMUM_LENGTH: usize = 256 * 1024;
+    pub const MAXIMUM_LENGTH: usize = 1024 * 1024;
 
     /// Sorts the host's ports by address and port. Fails if two have both.
     pub fn new(

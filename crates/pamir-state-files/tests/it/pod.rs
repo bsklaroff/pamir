@@ -220,8 +220,8 @@ fn a_pods_file_as_bytes() -> Result<(), Box<dyn Error>> {
     );
 
     let mut parts = proxy.into_parts();
-    parts.labels = labels(&[("note", &"a".repeat(256 * 1024))])?;
-    assert_snapshot!(format!("{:?}", Pod::new(parts)?.write()), @"Err(Length { length: 262459, maximum: 262144 })");
+    parts.labels = labels(&[("note", &"a".repeat(1024 * 1024))])?;
+    assert_snapshot!(format!("{:?}", Pod::new(parts)?.write()), @"Err(Length { length: 1048891, maximum: 1048576 })");
     Ok(())
 }
 
@@ -475,7 +475,7 @@ fn pods_files_the_reader_refuses() -> Result<(), Box<dyn Error>> {
     a caller by neither a name nor labels: Err(Refused { run_number: Some(RunNumber(184)), reason: "an entry of `callers` names one pod or a set of labels" })
     a caller's manager twice: Err(Refused { run_number: Some(RunNumber(184)), reason: "duplicate field `manager` at line 28 column 40" })
     an upstream to a socket of the namespace and to listeners: Err(Refused { run_number: Some(RunNumber(184)), reason: "an upstream leads to one pod's listener, to every listener of a name, or to one of the namespace's sockets" })
-    more than a pod's file may be: Err(Malformed { reason: "the file is 263588 bytes, and a file of its kind is at most 262144" })
+    more than a pod's file may be: Err(Malformed { reason: "the file is 1050020 bytes, and a file of its kind is at most 1048576" })
     two run numbers: Err(Refused { run_number: None, reason: "duplicate field `run_number` at line 1 column 46" })
     not JSON: Err(Malformed { reason: "key must be a string at line 1 column 2" })
     bytes after the object: Err(Malformed { reason: "trailing characters at line 95 column 1" })

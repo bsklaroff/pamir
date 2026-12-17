@@ -21,6 +21,17 @@ changes nothing. The relay's and the registry's units start after pamird's unit.
 7. Remove each pod's veth in the netwall that no running pod holds.
 8. Warn where the host's connection table is too small for its pods' connections.
 9. Serve the relay's request for the resolver's sockets.
+10. Open the [stores](database.md) of the control role and the worker role, and record the settings
+    in the worker role's. pamird does not start if a range changed that a running pod depends on.
+11. Remove the [output](state-files.md#paths) of runs that the worker role's records do not hold.
+    Write the registry's files and make each namespace's socket directory, from the control role's
+    records.
+12. Join the two roles by the [worker API](worker-api.md). pamird tells systemd that it is ready
+    once the control role has taken the worker's statuses, and queued everything the worker should
+    have, in the [first full sync](worker-api.md#the-sync-stream). systemd stops and restarts a
+    pamird that is not ready within 90 seconds, its default limit.
+
+Steps 3 to 9 are not yet part of the start. Until they are, pamird reads its settings in step 10.
 
 The order matters in two places. Subscribing before reading means no change slips in between. Each
 table is applied before the forwarding it guards is turned on, so no packet passes unchecked.
@@ -40,6 +51,25 @@ directories as the first act of each start.
 
 `pamir-worker`'s `directories::changes` decides what to make or correct, and a link at any of the
 paths is refused. Nothing is removed, so a relay that is running keeps its files.
+
+### Each namespace's directory
+
+The control role makes a directory for each namespace's sockets, `/run/pamir/ns/<namespace>`, owned
+by root and the group `pamir-relay`, with mode `2751`. The mode does two things:
+
+- The setgid bit gives each socket made in the directory the relay's group, such as the registry's
+  `registry.sock`, so that the relay can connect to it.
+- Users outside the group cannot list the directory, but they can open a socket in it by name, if
+  the socket's own mode allows them.
+
+pamird reads the numbers of the user and group `pamir-relay` from `/etc/passwd` and `/etc/group`,
+and does not start without them.
+
+The control role makes these directories, and writes the registry's files, when pamird starts, when
+the config changes, and when the [sync stream](worker-api.md#the-sync-stream) opens. It also removes
+the directory of a namespace that is no longer in its records.
+
+The registry's files have mode `0600`, so only root can read them.
 
 ## The netwall's namespace
 

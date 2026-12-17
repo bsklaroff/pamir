@@ -245,11 +245,11 @@ pub struct Opening {
 /// The pods an opening serves.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Serves {
-    /// One operator pod, by its namespace and id.
+    /// One operator pod, by its namespace and name.
     OperatorPod {
         /// The pod's namespace.
         namespace: Namespace,
-        /// The pod's id.
+        /// The pod's name.
         pod: PodName,
     },
     /// Every `internet` pod of a namespace, its operator pods among them.
@@ -263,7 +263,7 @@ pub enum Serves {
 pub struct RunningPod {
     /// The pod's namespace.
     pub namespace: Namespace,
-    /// The pod's id.
+    /// The pod's name.
     pub pod: PodName,
     /// Whether it is an operator pod.
     pub operator: bool,

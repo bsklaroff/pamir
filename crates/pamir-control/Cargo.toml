@@ -9,3 +9,25 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+pamir-database.workspace = true
+pamir-identifiers.workspace = true
+pamir-records.workspace = true
+pamir-service-lifecycle.workspace = true
+pamir-state-files.workspace = true
+pamir-worker-api.workspace = true
+prost-types.workspace = true
+rustix = { workspace = true, features = ["rand"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-stream.workspace = true
+tonic.workspace = true
+tracing = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+insta.workspace = true
+pamir-database = { workspace = true, features = ["test-disk"] }
+pamir-service-lifecycle = { workspace = true, features = ["test-threads"] }
+rustix = { workspace = true, features = ["process"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

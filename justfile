@@ -214,7 +214,7 @@ proto:
         buf breaking proto --against ".git#tag=$last,subdir=proto"
     {{ dev }} check-records
     cargo nextest run --locked -p pamir-dev --run-ignored only
-    {{ dev }} generate-api-reference --check
+    {{ dev }} generate-references --check
 
 # `pamir-containerd` is generated from a copy of containerd's schema. The
 # schema comes from another project, and none of `just proto` checks it. This
@@ -394,9 +394,10 @@ containerd-release:
                     bin/containerd bin/containerd-shim-runc-v2; \
                 mv -T "$taken/bin" bin 2>/dev/null || [[ -d bin ]]; }
 
-# Write the files that are generated from others: the API's reference.
+# Write the files that are generated from others: the API's reference, and
+# the internal schemas' reference.
 generate:
-    {{ dev }} generate-api-reference
+    {{ dev }} generate-references
 
 # Build the documentation site, and fail on a broken link.
 docs:
