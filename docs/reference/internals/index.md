@@ -11,3 +11,5 @@ The internals section describes Pamir's internal components and implementation:
 - [Netwall](netwall.md)
 - [pamird's start](pamird-start.md)
 - [Service lifecycle](service-lifecycle.md)
+- [Database](database.md)
+- [Records](records.md)

@@ -8,18 +8,8 @@ targets = [
 ]
 
 # A version its authors have withdrawn is refused, and not only warned of.
-#
-# pin-project-lite 0.2.18 is let past until its replacement is a week old.
-# Its authors withdrew every version before 0.2.19 on 2026-12-02, the day
-# 0.2.19 came out, for a macro that accepted code it should refuse. Cargo
-# takes no version younger than a week (`.cargo/config.toml`). From
-# 2026-12-09, run `cargo update --package pin-project-lite --precise 0.2.19`
-# and remove the entry.
 [advisories]
 yanked = "deny"
-ignore = [
-  { crate = "pin-project-lite@0.2.18", reason = "its replacement is under a week old" },
-]
 
 [licenses]
 allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0", "Zlib"]

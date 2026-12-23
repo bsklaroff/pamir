@@ -12,8 +12,12 @@ workspace = true
 
 [dependencies]
 clap.workspace = true
+pamir-database.workspace = true
+pamir-records.workspace = true
 prost-reflect.workspace = true
 protox.workspace = true
+time = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 insta.workspace = true
+tempfile.workspace = true

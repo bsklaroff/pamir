@@ -1,0 +1,33 @@
+[package]
+name = "pamir-database"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# A disk for a test, which fills or fails its syncs when the test says.
+test-disk = []
+
+[dependencies]
+pamir-service-lifecycle.workspace = true
+redb.workspace = true
+rustix = { workspace = true, features = ["fs", "process"] }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+imbl.workspace = true
+insta.workspace = true
+pamir-database = { workspace = true, features = ["test-disk"] }
+pamir-service-lifecycle = { workspace = true, features = ["test-threads"] }
+prost.workspace = true
+rustix = { workspace = true, features = ["mount"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "signal", "test-util"] }
+tracing-subscriber = { workspace = true, features = ["fmt", "std"] }

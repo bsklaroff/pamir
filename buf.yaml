@@ -1,8 +1,24 @@
-# buf checks the schema: its style, a comment on everything a caller sees,
-# and no change that would break a caller of the last release.
+# buf checks the schemas: their style, a comment on everything a caller sees,
+# and no change that would break what reads them.
+#
+# The API, under `proto`, is held to the last release, so that no release
+# breaks a caller of the one before.
+#
+# pamird's records, under `crates/pamir-records/proto`, are linted
+# here. Their package takes no version, since each role's schema version comes
+# from its migrations. `pamir-dev check-records` holds them to the schemas the
+# migrations registered, under rules of its own, since a registered schema is
+# an image, which carries no `buf.yaml`.
 version: v2
 modules:
   - path: proto
+  - path: crates/pamir-records/proto
+    lint:
+      use:
+        - STANDARD
+        - COMMENTS
+      except:
+        - PACKAGE_VERSION_SUFFIX
 lint:
   use:
     - STANDARD

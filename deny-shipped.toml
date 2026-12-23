@@ -21,3 +21,16 @@ deny = [
 [[bans.features]]
 crate = "tokio"
 deny = ["test-util"]
+
+# A shipped program starts a job thread only through the `Service` that
+# `pamir-service-lifecycle`'s `run` gives it, which ends and waits for the
+# thread. `test-threads` starts one without it, for a test.
+[[bans.features]]
+crate = "pamir-service-lifecycle"
+deny = ["test-threads"]
+
+# A shipped program's store is on a real disk. `test-disk` puts a test's
+# disk, which fills or fails its syncs when the test says, under the store.
+[[bans.features]]
+crate = "pamir-database"
+deny = ["test-disk"]

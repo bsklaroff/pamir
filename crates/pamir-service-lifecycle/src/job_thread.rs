@@ -4,10 +4,12 @@
 //! send on it from the thread wakes the loop through tokio's own waker, so the
 //! loop polls nothing.
 //!
-//! A service starts its threads through
-//! [`Service::start_thread`](crate::Service::start_thread), before it is ready.
-//! A thread the unit's `TasksMax=` refuses is then a start that fails with the
-//! reason, where `std::thread::spawn` would panic.
+//! A service starts its threads through [`Threads::start_thread`] on its
+//! [`Service`](crate::Service), before it is ready. A thread the unit's
+//! `TasksMax=` refuses is then a start that fails with the reason, where
+//! `std::thread::spawn` would panic. A test of another crate starts them on
+//! `TestThreads`, under the `test-threads` feature, since only
+//! [`run`](fn@crate::run) makes a [`Service`](crate::Service).
 //!
 //! [`run`](fn@crate::run) holds the one strong sender of each thread's channel,
 //! and a [`JobThread`] holds a weak one. So a thread's end is
@@ -30,19 +32,38 @@ use std::{
     thread::{Builder, JoinHandle},
 };
 
+#[cfg(feature = "test-threads")]
+use std::cell::RefCell;
+
 use tokio::sync::{
     mpsc::{UnboundedReceiver, WeakUnboundedSender, unbounded_channel},
     oneshot,
 };
+#[cfg(feature = "test-threads")]
+use tracing::{
+    Dispatch,
+    dispatcher::{get_default, with_default},
+};
 
-/// The stack of every thread beside the loop: sixteen times the deepest any
-/// thread's work was seen to use, SQLite's statements included.
+/// The stack of every thread beside the loop. The relay's file work used under
+/// 8 KiB, and a database thread's commits, opens, and rewrites on redb fit in
+/// 96 KiB in a development build.
 pub(crate) const STACK_BYTES: usize = 256 * 1024;
 
 /// The loop's end of a job thread, through which it hands the thread jobs.
 /// Holding it does not keep the thread running.
 pub struct JobThread<Job> {
     jobs: WeakUnboundedSender<Job>,
+}
+
+/// A second handle on the same thread, for another task that hands it jobs.
+/// It is written out, so that a job need not be [`Clone`] itself.
+impl<Job> Clone for JobThread<Job> {
+    fn clone(&self) -> JobThread<Job> {
+        JobThread {
+            jobs: self.jobs.clone(),
+        }
+    }
 }
 
 /// The thread's end: the jobs the loop hands it.
@@ -60,6 +81,68 @@ pub(crate) struct Running {
     /// Resolves once the thread's body has returned.
     pub(crate) ended: oneshot::Receiver<()>,
     pub(crate) thread: JoinHandle<()>,
+}
+
+/// The starter of job threads: a service's [`Service`](crate::Service), and a
+/// test's `TestThreads`, under the `test-threads` feature.
+pub trait Threads {
+    /// Starts a job thread, named `name` for `top -H`, that runs `body` on the
+    /// jobs it is handed. A [`JobThread`] still held after the thread is ended
+    /// refuses jobs.
+    fn start_thread<Job: Send + 'static>(
+        &self,
+        name: &'static str,
+        body: impl FnOnce(Jobs<Job>) + Send + 'static,
+    ) -> io::Result<JobThread<Job>>;
+}
+
+/// Job threads for a test, which has no [`Service`](crate::Service). A
+/// thread gets the test's subscriber, so a test reads what the thread logs.
+/// No program Pamir ships may turn the feature on (`deny-shipped.toml`).
+#[cfg(feature = "test-threads")]
+#[derive(Default)]
+pub struct TestThreads {
+    threads: RefCell<Vec<Running>>,
+}
+
+#[cfg(feature = "test-threads")]
+impl TestThreads {
+    /// Closes every thread's queue at once, as [`run`](fn@crate::run) does
+    /// when a service ends, and resolves once each thread has finished the
+    /// jobs already in it.
+    pub fn finish(self) -> impl Future<Output = ()> {
+        let ending: Vec<_> = self
+            .threads
+            .into_inner()
+            .into_iter()
+            .map(|running| {
+                drop(running.jobs);
+                (running.ended, running.thread)
+            })
+            .collect();
+        async move {
+            for (ended, thread) in ending {
+                let _ = ended.await;
+                let _ = thread.join();
+            }
+        }
+    }
+}
+
+#[cfg(feature = "test-threads")]
+impl Threads for TestThreads {
+    fn start_thread<Job: Send + 'static>(
+        &self,
+        name: &'static str,
+        body: impl FnOnce(Jobs<Job>) + Send + 'static,
+    ) -> io::Result<JobThread<Job>> {
+        let subscriber = get_default(Dispatch::clone);
+        let (thread, running) = start(name, move |jobs| {
+            with_default(&subscriber, || body(jobs));
+        })?;
+        self.threads.borrow_mut().push(running);
+        Ok(thread)
+    }
 }
 
 /// The thread has ended, so it takes no more jobs.
