@@ -1,0 +1,33 @@
+[package]
+name = "pamir-registry-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+http.workspace = true
+hyper.workspace = true
+pamir-grpc-transport.workspace = true
+pamir-identifiers.workspace = true
+prost.workspace = true
+tokio.workspace = true
+tonic = { workspace = true, features = ["codegen", "server"] }
+tonic-prost.workspace = true
+
+[build-dependencies]
+prost.workspace = true
+protox.workspace = true
+sha2.workspace = true
+tonic-prost-build.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "sync"] }
+tokio-stream.workspace = true

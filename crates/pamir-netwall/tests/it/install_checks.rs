@@ -709,7 +709,10 @@ fn tells_its_own_pamir0() -> Result<(), Box<dyn Error>> {
 /// change, since it runs the stale copy. A service running with no start that
 /// systemd gave is restarted. containerd's stale drop-in asks for the reload
 /// alone. Where install could not ask systemd, it reloads, and restarts every
-/// service before the start.
+/// service. The commands restart and start pamird alone first, and the other
+/// two only after it. Where one fails, install says what those before it did,
+/// which services its restart may have left stopped, and which run on and are
+/// still due one.
 #[test]
 fn plans_the_services() -> Result<(), Box<dyn Error>> {
     let mut plans = String::new();
@@ -733,6 +736,26 @@ fn plans_the_services() -> Result<(), Box<dyn Error>> {
     let unasked = plan_services(&Shown::UNASKED, [None; 3]);
     writeln!(plans, "systemd not asked: {unasked:?}")?;
     writeln!(plans, "  as commands: {}", plan_commands(&unasked))?;
+    writeln!(
+        plans,
+        "  pamird's restart failed: {}",
+        unasked.stopped_at(Some(1))
+    )?;
+    writeln!(
+        plans,
+        "  the other two's restart failed: {}",
+        unasked.stopped_at(Some(3))
+    )?;
+    writeln!(
+        plans,
+        "  the relay's user was not made: {}",
+        unasked.stopped_at(None)
+    )?;
+    writeln!(
+        plans,
+        "  their start failed: {}",
+        unasked.stopped_at(Some(4))
+    )?;
     let since = UnitState {
         running: true,
         started: Some(1_000),
@@ -785,24 +808,25 @@ fn plans_the_services() -> Result<(), Box<dyn Error>> {
             [Some(1_500), Some(900), Some(900)],
         )
     )?;
+    let relay = plan_services(
+        &Shown {
+            services: [
+                since,
+                UnitState {
+                    stale: true,
+                    ..since
+                },
+                since,
+            ],
+            containerd: since,
+        },
+        [Some(900), Some(900), Some(900)],
+    );
     writeln!(
         plans,
-        "the relay's unit stale, the relay restarted since its drop-in changed: {:?}",
-        plan_services(
-            &Shown {
-                services: [
-                    since,
-                    UnitState {
-                        stale: true,
-                        ..since
-                    },
-                    since,
-                ],
-                containerd: since,
-            },
-            [Some(900), Some(900), Some(900)],
-        )
+        "the relay's unit stale, the relay restarted since its drop-in changed: {relay:?}"
     )?;
+    writeln!(plans, "  as commands: {}", plan_commands(&relay))?;
     writeln!(
         plans,
         "containerd's drop-in stale: {:?}",
@@ -819,15 +843,65 @@ fn plans_the_services() -> Result<(), Box<dyn Error>> {
     )?;
     assert_snapshot!(plans, @"
     a first install: ServicePlan { reload: true, restart: [] }
-      as commands: To start the services with the changes, run `systemd-sysusers /etc/sysusers.d/pamir.conf`, then `systemctl daemon-reload`, then `systemctl enable --now pamird.service pamir-relay.service pamir-registry.service`.
+      as commands: To start the services with the changes, run `systemd-sysusers /etc/sysusers.d/pamir.conf`, then `systemctl daemon-reload`, then `systemctl enable --now pamird.service`, then `systemctl enable --now pamir-relay.service pamir-registry.service`. Run each only once the one before it has succeeded: the relay and the registry are told what to hold by a pamird that runs.
     systemd not asked: ServicePlan { reload: true, restart: [Pamird, Relay, Registry] }
-      as commands: To start the services with the changes, run `systemd-sysusers /etc/sysusers.d/pamir.conf`, then `systemctl daemon-reload`, then `systemctl try-restart pamird.service pamir-relay.service pamir-registry.service`, then `systemctl enable --now pamird.service pamir-relay.service pamir-registry.service`.
+      as commands: To start the services with the changes, run `systemd-sysusers /etc/sysusers.d/pamir.conf`, then `systemctl daemon-reload`, then `systemctl try-restart pamird.service`, then `systemctl enable --now pamird.service`, then `systemctl try-restart pamir-relay.service pamir-registry.service`, then `systemctl enable --now pamir-relay.service pamir-registry.service`. Run each only once the one before it has succeeded: the relay and the registry are told what to hold by a pamird that runs.
+      pamird's restart failed: Reloaded systemd's units. The restart failed, and may have left these stopped: pamird.service. `systemctl status` says. Fix the error, and run install again. Then, unless it says that it restarted them, run `systemctl try-restart pamir-relay.service pamir-registry.service`. They run on with the program and the settings they started from.
+      the other two's restart failed: Reloaded systemd's units. Restarted pamird.service. pamird is enabled and running. The restart failed, and may have left these stopped: pamir-relay.service, pamir-registry.service. `systemctl status` says. Fix the error, and run install again.
+      the relay's user was not made: Fix the error, and run install again.
+      their start failed: Reloaded systemd's units. Restarted pamird.service. pamird is enabled and running. Restarted pamir-relay.service and pamir-registry.service. Fix the error, and run install again.
     nothing changed since each started: ServicePlan { reload: false, restart: [] }
     pamird's settings changed after it started, the relay's drop-in at the microsecond it started, and the registry's unit a microsecond before it started: ServicePlan { reload: false, restart: [Pamird, Relay] }
-      as commands: To start the services with the changes, run `systemd-sysusers /etc/sysusers.d/pamir.conf`, then `systemctl try-restart pamird.service pamir-relay.service`, then `systemctl enable --now pamird.service pamir-relay.service pamir-registry.service`.
+      as commands: To start the services with the changes, run `systemd-sysusers /etc/sysusers.d/pamir.conf`, then `systemctl try-restart pamird.service`, then `systemctl enable --now pamird.service`, then `systemctl try-restart pamir-relay.service`, then `systemctl enable --now pamir-relay.service pamir-registry.service`. Run each only once the one before it has succeeded: the relay and the registry are told what to hold by a pamird that runs.
     pamird's unit changed while pamird is stopped, and the registry running with no start: ServicePlan { reload: true, restart: [Registry] }
     the relay's unit stale, the relay restarted since its drop-in changed: ServicePlan { reload: true, restart: [Relay] }
+      as commands: To start the services with the changes, run `systemd-sysusers /etc/sysusers.d/pamir.conf`, then `systemctl daemon-reload`, then `systemctl enable --now pamird.service`, then `systemctl try-restart pamir-relay.service`, then `systemctl enable --now pamir-relay.service pamir-registry.service`. Run each only once the one before it has succeeded: the relay and the registry are told what to hold by a pamird that runs.
     containerd's drop-in stale: ServicePlan { reload: true, restart: [] }
+    ");
+    Ok(())
+}
+
+/// Install takes each step of its plan in order, and none after the first that
+/// fails, and says how the services then stand. Where all are due, pamird's own
+/// restart, its start, and the restart of the other two each fail in turn.
+#[test]
+fn stops_at_the_step_that_fails() -> Result<(), Box<dyn Error>> {
+    let mut seen = String::new();
+    let plan = plan_services(&Shown::UNASKED, [None; 3]);
+    for failing in [
+        "nothing",
+        "try-restart pamird.service",
+        "enable --now pamird.service",
+        "try-restart pamir-relay.service pamir-registry.service",
+    ] {
+        writeln!(seen, "failing: {failing}")?;
+        let mut taken = Vec::new();
+        let ended = plan.carry_out(|step| {
+            taken.push(step.command());
+            match step.arguments.join(" ") == failing {
+                true => Err("it failed"),
+                false => Ok(()),
+            }
+        });
+        writeln!(seen, "  took {}", taken.join(", "))?;
+        match ended {
+            Ok(said) => writeln!(seen, "  {said}")?,
+            Err((error, stands)) => writeln!(seen, "  {error}. {stands}")?,
+        }
+    }
+    assert_snapshot!(seen, @"
+    failing: nothing
+      took `systemctl daemon-reload`, `systemctl try-restart pamird.service`, `systemctl enable --now pamird.service`, `systemctl try-restart pamir-relay.service pamir-registry.service`, `systemctl enable --now pamir-relay.service pamir-registry.service`
+      Reloaded systemd's units. Restarted pamird.service. pamird is enabled and running. Restarted pamir-relay.service and pamir-registry.service. pamir-relay and pamir-registry are enabled and running.
+    failing: try-restart pamird.service
+      took `systemctl daemon-reload`, `systemctl try-restart pamird.service`
+      it failed. Reloaded systemd's units. The restart failed, and may have left these stopped: pamird.service. `systemctl status` says. Fix the error, and run install again. Then, unless it says that it restarted them, run `systemctl try-restart pamir-relay.service pamir-registry.service`. They run on with the program and the settings they started from.
+    failing: enable --now pamird.service
+      took `systemctl daemon-reload`, `systemctl try-restart pamird.service`, `systemctl enable --now pamird.service`
+      it failed. Reloaded systemd's units. Restarted pamird.service. Fix the error, and run install again. Then, unless it says that it restarted them, run `systemctl try-restart pamir-relay.service pamir-registry.service`. They run on with the program and the settings they started from.
+    failing: try-restart pamir-relay.service pamir-registry.service
+      took `systemctl daemon-reload`, `systemctl try-restart pamird.service`, `systemctl enable --now pamird.service`, `systemctl try-restart pamir-relay.service pamir-registry.service`
+      it failed. Reloaded systemd's units. Restarted pamird.service. pamird is enabled and running. The restart failed, and may have left these stopped: pamir-relay.service, pamir-registry.service. `systemctl status` says. Fix the error, and run install again.
     ");
     Ok(())
 }

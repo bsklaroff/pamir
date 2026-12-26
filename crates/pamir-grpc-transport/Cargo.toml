@@ -1,0 +1,26 @@
+[package]
+name = "pamir-grpc-transport"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+http.workspace = true
+hyper = { workspace = true, features = ["client", "http2", "server"] }
+hyper-util = { workspace = true, features = ["service", "tokio"] }
+pamir-service-lifecycle.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+tokio-stream.workspace = true
+tonic.workspace = true
+tower-service.workspace = true
+tracing = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+insta.workspace = true
+tokio = { workspace = true, features = ["io-util", "test-util"] }

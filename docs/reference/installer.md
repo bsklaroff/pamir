@@ -109,18 +109,22 @@ When the root is `/`, install has systemd act, in this order:
 |---|---|
 | `systemd-sysusers -`, to make the relay's user, given on its standard input | every run |
 | `systemctl daemon-reload` | systemd holds a stale copy of a unit or a drop-in, or has not loaded a unit |
-| `systemctl try-restart` for each running service due a restart: one that started before a file it reads changed, or whose unit systemd holds stale | a running service is due a restart |
-| `systemctl enable --now` for the three units | every run |
+| `systemctl try-restart` for pamird | pamird is due a restart |
+| `systemctl enable --now` for pamird's unit | every run |
+| `systemctl try-restart` for the relay, the registry, or both | they are due a restart |
+| `systemctl enable --now` for the relay's and the registry's units | every run |
+
+A running service is due a restart if it started before a file it reads changed, or if systemd holds
+its unit stale.
+
+pamird goes first, since the relay and the registry work from what it tells them. If a step fails,
+install stops there, so if the new pamird does not start, the relay goes on carrying connections.
 
 | Service | Files it reads |
 |---|---|
 | `pamird` | the binary, its unit, and `pamird.conf` |
 | `pamir-relay` | the binary, its unit, its drop-ins' directory, and `low-ports.conf` |
 | `pamir-registry` | the binary and its unit |
-
-Install keeps the relay's drop-ins' directory, so the directory's change records the drop-in's
-removal. The restarts rest on systemd's state and the files alone, so a run after a failed one
-restarts what the failed one did not.
 
 containerd is never restarted: when `systemctl daemon-reload` runs, systemd applies the drop-in's
 `TasksMax` to the running containerd.

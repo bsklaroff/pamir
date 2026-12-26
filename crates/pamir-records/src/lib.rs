@@ -6,8 +6,9 @@
 //! act on the decisions. See `docs/reference/internals/records.md`.
 
 pub mod control;
-pub mod files;
 pub mod limits;
+pub mod messages;
+pub mod netwall;
 pub mod shared;
 pub mod worker;
 

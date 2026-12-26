@@ -3,5 +3,6 @@
 mod directories;
 mod logged;
 mod nft;
+mod relay;
 mod resolver;
 mod serving;

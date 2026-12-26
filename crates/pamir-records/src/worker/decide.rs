@@ -1,9 +1,9 @@
 //! The worker role's changes and how each is decided: the worker's rule for
-//! what the control role says it should hold, and the facts the engine finds
-//! as it runs pods. The worker refuses a pod the control role asks for only
-//! before it stores anything of it: a namespace it does not hold, a message it
-//! cannot read, or a spec it lacks and was not sent. A run it cannot give
-//! addresses or ids is stored as ended, with the reason. The worker gives
+//! what the control role says it should hold, and the facts the pod runner
+//! finds as it runs pods. The worker refuses a pod the control role asks for
+//! only before it stores anything of it: a namespace it does not hold, a
+//! message it cannot read, or a spec it lacks and was not sent. A run it cannot
+//! give addresses or ids is stored as ended, with the reason. The worker gives
 //! each namespace whose config it holds a block of host ids, and keeps it the
 //! namespace's while a live run maps it.
 
@@ -65,9 +65,9 @@ pub enum WorkerChange {
     TakeAllDesired(AllDesired),
     /// A pod the worker should have no longer.
     Release { pod_id: String },
-    /// The engine has taken down what a pod being removed had.
+    /// The pod runner has taken down what a pod being removed had.
     FinishRemoval { pod_id: String },
-    /// The engine begins a run of a pod that is due one.
+    /// The pod runner begins a run of a pod that is due one.
     BeginRun { pod_id: String, start: RunStart },
     /// All of the caller's containers of a run are running.
     RunRunning { run: u64, now: Timestamp },
@@ -136,13 +136,13 @@ pub struct RunStart {
 pub enum Effect {
     /// A pod's records changed, so its status is sent to the control role.
     PodChanged { pod_id: String },
-    /// A run was stored as starting. The engine makes its containers.
+    /// A run was stored as starting. The pod runner makes its containers.
     StartRun { run: u64 },
-    /// A live run is to end. The engine stops it, and hands `EndRun` with
+    /// A live run is to end. The pod runner stops it, and hands `EndRun` with
     /// `reason`. A stored change may ask for a stop that is already going on.
     StopRun { run: u64, reason: String },
     /// A pod is being removed. Once its live run has ended and its pair is
-    /// freed, the engine takes down what the pod has, and hands
+    /// freed, the pod runner takes down what the pod has, and hands
     /// `FinishRemoval`. A stored change may ask for a removal that is already
     /// going on.
     RemovePod { pod_id: String },
@@ -151,8 +151,8 @@ pub enum Effect {
     /// The worker refused a pod the control role asked for, and stored
     /// nothing of it, so the reason is logged.
     PodRefused { pod_id: String, message: String },
-    /// A pod is due a run. The engine begins it, after the wait it keeps for
-    /// a pod that restarts by itself.
+    /// A pod is due a run. The pod runner begins it, after the wait it keeps
+    /// for a pod that restarts by itself.
     RunDue { pod_id: String },
     /// A run's records are gone. The worker removes the run's output.
     RunRemoved {
@@ -1043,7 +1043,7 @@ fn end_run(
 }
 
 /// The worker's rule for a pod the control role asks for no longer: it is
-/// stored as being removed, its live run is stopped, and the engine takes
+/// stored as being removed, its live run is stopped, and the pod runner takes
 /// down what it has. A pod the worker does not have is already gone.
 fn release(state: &WorkerState, decided: &mut Decided, pod_id: &str) {
     let Some(pod) = state.pod(pod_id) else {

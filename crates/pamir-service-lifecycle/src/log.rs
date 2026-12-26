@@ -19,6 +19,12 @@
 //! service's own lines fill it. Once the service's future has returned, a
 //! wait stops no work, and every line waits to be written, the one that says
 //! why the service ended among them.
+//!
+//! The writer also holds back lines that other crates repeat, such as the
+//! HTTP/2 libraries' warnings of what a peer sends, since a peer could
+//! otherwise fill the log with them. It lets one line a minute through from
+//! each place in their code, as [`LogLimit`] has it, with a line that counts
+//! those held back ahead of the next.
 
 use std::{
     error::Error,
@@ -37,12 +43,17 @@ use rustix::{
     io::{Errno, fcntl_dupfd_cloexec, write},
     net::{SendFlags, send},
 };
-use tracing::{Level, Metadata, subscriber::set_global_default};
+use tracing::{Level, Metadata, Subscriber, callsite::Identifier, subscriber::set_global_default};
 use tracing_subscriber::{
     EnvFilter,
     filter::{LevelFilter, ParseError},
     fmt::MakeWriter,
 };
+
+use crate::LogLimit;
+
+/// The start of the target of every line of Pamir's own crates.
+const PAMIRS: &str = "pamir";
 
 /// The variable that holds the filter, in `tracing-subscriber`'s own
 /// syntax. A drop-in sets it for a unit.
@@ -164,17 +175,20 @@ pub(crate) fn default_filter() -> EnvFilter {
     EnvFilter::default().add_directive(LevelFilter::INFO.into())
 }
 
-/// Sets the program's subscriber: the stock format, with no time and no
-/// color, to `writer`, behind `filter`.
+/// Sets the program's subscriber.
 pub(crate) fn start(writer: StandardError, filter: EnvFilter) {
-    let subscriber = tracing_subscriber::fmt()
+    // Only a second subscriber is refused, and a program starts once.
+    let _ = set_global_default(subscriber(writer, filter));
+}
+
+/// The stock format, with no time and no color, to `writer`, behind `filter`.
+fn subscriber(writer: StandardError, filter: EnvFilter) -> impl Subscriber + Send + Sync {
+    tracing_subscriber::fmt()
         .without_time()
         .with_ansi(false)
         .with_writer(writer)
         .with_env_filter(filter)
-        .finish();
-    // Only a second subscriber is refused, and a program starts once.
-    let _ = set_global_default(subscriber);
+        .finish()
 }
 
 /// The writer `tracing-subscriber` is given. A line is sent whole by the one
@@ -192,6 +206,8 @@ struct Shared {
     /// future has returned.
     waiting: AtomicBool,
     state: Mutex<State>,
+    /// The lines of other crates, by the place in the code that logs each.
+    others: Mutex<LogLimit<Identifier>>,
 }
 
 #[derive(Default)]
@@ -211,6 +227,7 @@ impl StandardError {
                 form,
                 waiting: AtomicBool::new(false),
                 state: Mutex::new(State::default()),
+                others: Mutex::new(LogLimit::new()),
             }),
         }
     }
@@ -225,6 +242,22 @@ impl StandardError {
             fcntl_dupfd_cloexec(stderr.as_fd(), 3)?,
             form,
         ))
+    }
+
+    /// Whether an event's line is written: gives how many lines from its place
+    /// in the code were held back since the last, or nothing where this one is
+    /// held back too. Pamir's own lines are never held back here, since Pamir
+    /// limits those that a peer causes by what they say. Neither is a line at
+    /// `debug` or `trace`, which someone asked for.
+    fn takes(&self, metadata: &Metadata<'_>) -> Option<u64> {
+        if metadata.target().starts_with(PAMIRS) || *metadata.level() > Level::INFO {
+            return Some(0);
+        }
+        self.shared
+            .others
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .log(metadata.callsite())
     }
 
     /// Writes one line, ending in its newline.
@@ -362,6 +395,19 @@ fn dropped_notice(dropped: u64) -> String {
     }
 }
 
+/// The line that counts what was held back, in the stock format, for a line
+/// at `level`.
+fn held_notice(level: Level, held: u64) -> String {
+    let lines = match held {
+        1 => "1 line".to_owned(),
+        _ => format!("{held} lines"),
+    };
+    format!(
+        "{level:>5} pamir_service_lifecycle::log: held back {lines} like the next one, since the \
+         last\n"
+    )
+}
+
 /// How much of a send went.
 enum Sent {
     Whole,
@@ -404,6 +450,7 @@ impl<'a> MakeWriter<'a> for StandardError {
         Line {
             writer: self,
             level: Level::INFO,
+            held: Some(0),
         }
     }
 
@@ -411,6 +458,7 @@ impl<'a> MakeWriter<'a> for StandardError {
         Line {
             writer: self,
             level: *meta.level(),
+            held: self.takes(meta),
         }
     }
 }
@@ -419,11 +467,20 @@ impl<'a> MakeWriter<'a> for StandardError {
 pub(crate) struct Line<'a> {
     writer: &'a StandardError,
     level: Level,
+    /// How many lines like this were held back since the last, or none where
+    /// this one is held back too.
+    held: Option<u64>,
 }
 
 impl io::Write for Line<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.writer.write_line(self.level, bytes);
+        if let Some(held) = self.held {
+            if held > 0 {
+                let notice = held_notice(self.level, held);
+                self.writer.write_line(self.level, notice.as_bytes());
+            }
+            self.writer.write_line(self.level, bytes);
+        }
         Ok(bytes.len())
     }
 
@@ -434,7 +491,7 @@ impl io::Write for Line<'_> {
 
 #[cfg(test)]
 mod tests {
-    use std::{error::Error, ffi::OsStr};
+    use std::{error::Error, ffi::OsStr, time::Duration};
 
     use insta::assert_snapshot;
     use rustix::{
@@ -446,9 +503,10 @@ mod tests {
     };
     use std::thread::Builder;
 
-    use tracing::Level;
+    use tokio::time::advance;
+    use tracing::{Level, debug, info, subscriber::set_default, warn};
 
-    use super::{Form, StandardError, filter, form, journal_line, priority};
+    use super::{Form, StandardError, filter, form, journal_line, priority, subscriber};
 
     /// The journal's stream, another stream, and a variable that names none.
     #[test]
@@ -527,6 +585,51 @@ mod tests {
         Some("warning"): the filter in PAMIR_LOG, `warning`, has `warning`, which is neither a level nor `target=level`
         Some("info "): the filter in PAMIR_LOG, `info `, has `info `, which is neither a level nor `target=level`
         "#);
+    }
+
+    /// A line that another crate repeats is held back after the first, and
+    /// after a minute the next follows a line that counts them. Each place in
+    /// the crate's code is held to that apart. Pamir's own lines are all
+    /// written, and so are another crate's at `debug`, where the filter asks
+    /// for them. tokio's clock is paused, and moved by the test.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn holds_back_what_another_crate_repeats() -> Result<(), Box<dyn Error>> {
+        let (writing, reading) = socketpair(
+            AddressFamily::UNIX,
+            SocketType::STREAM,
+            SocketFlags::CLOEXEC,
+            None,
+        )?;
+        let writer = StandardError::new(writing, Form::Journal);
+        let filter = filter(Some(OsStr::new("info,h2=debug")))?;
+        let logging = set_default(subscriber(writer, filter));
+        for seconds in [0, 30, 29, 1, 60] {
+            advance(Duration::from_secs(seconds)).await;
+            for number in 0..2 {
+                warn!(target: "h2::proto::ping_pong", seconds, number, "a ping");
+            }
+        }
+        for number in 0..2 {
+            info!(target: "tonic::status", number, "a header");
+            debug!(target: "h2::proto::settings", number, "a frame");
+            warn!(target: "pamir_worker::relay", number, "a message");
+        }
+        drop(logging);
+        let mut buffer = [0; 8192];
+        let (length, _) = recv(&reading, &mut buffer, RecvFlags::empty())?;
+        assert_snapshot!(String::from_utf8_lossy(&buffer[..length]), @"
+        <4> WARN h2::proto::ping_pong: a ping seconds=0 number=0
+        <4> WARN pamir_service_lifecycle::log: held back 5 lines like the next one, since the last
+        <4> WARN h2::proto::ping_pong: a ping seconds=1 number=0
+        <4> WARN pamir_service_lifecycle::log: held back 1 line like the next one, since the last
+        <4> WARN h2::proto::ping_pong: a ping seconds=60 number=0
+        <6> INFO tonic::status: a header number=0
+        <7>DEBUG h2::proto::settings: a frame number=0
+        <4> WARN pamir_worker::relay: a message number=0
+        <7>DEBUG h2::proto::settings: a frame number=1
+        <4> WARN pamir_worker::relay: a message number=1
+        ");
+        Ok(())
     }
 
     /// Once the service has ended, a line waits for room on a full stream,

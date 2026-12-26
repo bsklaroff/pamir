@@ -1,11 +1,12 @@
 //! Integration tests of `pamird`: both roles real, on stores in temporary
 //! directories, joined by the in-memory pipe.
 
-use std::{collections::BTreeSet, error::Error, fmt::Write as _, fs, pin::pin, time::UNIX_EPOCH};
+use std::{error::Error, fmt::Write as _, fs, pin::pin, time::UNIX_EPOCH};
 
 use insta::assert_snapshot;
-use pamir_control::{files::Places, role::ControlRole};
+use pamir_control::{directories::Places, role::ControlRole};
 use pamir_database::{Database, Settings, TestDisk};
+use pamir_grpc_transport::sync::{Handed, Handoff};
 use pamir_records::{
     control::{
         Configuration, Control, ControlChange, ControlEffect, Removal, Start, schema::Namespace,
@@ -19,14 +20,20 @@ use pamir_records::{
     },
     worker::{Effect, RunStart, Worker, WorkerChange},
 };
-use pamir_service_lifecycle::{Clock, TestThreads};
+use pamir_registry_api::schema::{
+    self as registry_schema, registry_service_server::RegistryService,
+};
+use pamir_relay_api::schema::{self as relay_schema, relay_service_server::RelayService};
+use pamir_service_lifecycle::{Clock, TestThreads, socket::bind};
 use pamir_worker::role::{Facts, WorkerRole};
 use pamir_worker_api::{client, serve};
 use pamird::join;
 use prost_types::Timestamp;
 use rustix::process::{getgid, getuid};
-use tempfile::tempdir_in;
-use tokio::{io::duplex, select, spawn, task::yield_now, time::pause};
+use tempfile::{tempdir, tempdir_in};
+use tokio::{io::duplex, net::UnixStream, select, spawn, task::yield_now, time::pause};
+use tokio_stream::wrappers::ReceiverStream;
+use tonic::{Request, Response, Status, Streaming};
 
 /// The settings that pamird applies at its start, before anything else.
 fn settings() -> WorkerChange {
@@ -102,13 +109,15 @@ async fn joins_its_roles() -> Result<(), Box<dyn Error>> {
         clock,
         directory.path().join("logs"),
     )?;
+    // A unix socket's path holds at most 107 bytes, more than the target
+    // directory's path leaves.
+    let sockets = tempdir()?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: sockets.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let control = ControlRole::new(control_store, clock, places.clone(), "test".to_owned());
     for change in [
@@ -174,6 +183,11 @@ async fn joins_its_roles() -> Result<(), Box<dyn Error>> {
     let joined = join(control.clone(), worker.clone()).await?;
     control.wait_in_step(true).await;
     let mut seen = String::new();
+    writeln!(
+        seen,
+        "in step, the registry's socket is there: {}",
+        places.registry_socket.exists()
+    )?;
     let mut taken = Vec::new();
     while taken.len() < 3 {
         let Some(step) = steps.recv().await else {
@@ -195,7 +209,7 @@ async fn joins_its_roles() -> Result<(), Box<dyn Error>> {
             | Effect::NamespaceStatusChanged { .. } => {}
         }
     }
-    writeln!(seen, "the engine's steps: {}", taken.join(", "))?;
+    writeln!(seen, "the pod runner's steps: {}", taken.join(", "))?;
     loop {
         if let ControlEffect::PodChanged { pod_id } = events.recv().await?
             && pod_id == "id-web"
@@ -301,15 +315,9 @@ async fn joins_its_roles() -> Result<(), Box<dyn Error>> {
         seen,
         "the worker's namespaces once one is removed: {configs:?}"
     )?;
-    writeln!(
-        seen,
-        "the registry's files: {:?}",
-        fs::read_dir(&places.registry)?
-            .map(|entry| entry.map(|entry| entry.file_name().to_string_lossy().into_owned()))
-            .collect::<Result<BTreeSet<_>, _>>()?
-    )?;
     assert_snapshot!(seen, @r#"
-    the engine's steps: StartRun { run: 2 }, StopRun { run: 1, reason: "stopped" }, RemovePod { pod_id: "id-stray" }
+    in step, the registry's socket is there: true
+    the pod runner's steps: StartRun { run: 2 }, StopRun { run: 1, reason: "stopped" }, RemovePod { pod_id: "id-stray" }
     a pod started after the join: run 3
     the worker has cache at generation 1 Running, latest run Some((3, Starting))
     the worker has stray at generation 1 Removed, latest run Some((1, Starting))
@@ -317,7 +325,6 @@ async fn joins_its_roles() -> Result<(), Box<dyn Error>> {
     the control role holds web's status at generation 1, run Some((2, Starting))
     statuses of the configs: the worker's at Some(1), [("edge", 1, Some(32257)), ("shop", 1, Some(32256))]
     the worker's namespaces once one is removed: ["shop"]
-    the registry's files: {"machine.json", "namespace.shop.json"}
     "#);
     drop(joined);
     drop(control);
@@ -358,12 +365,11 @@ async fn makes_again_what_a_new_worker_store_lost() -> Result<(), Box<dyn Error>
         directory.path().join("logs"),
     )?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let control = ControlRole::new(control_store, clock, places, "test".to_owned());
     control
@@ -494,12 +500,11 @@ async fn resyncs_after_a_full_disk() -> Result<(), Box<dyn Error>> {
         directory.path().join("logs"),
     )?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let control = ControlRole::new(control_store, clock, places, "test".to_owned());
     control
@@ -621,12 +626,11 @@ async fn keeps_a_pod_that_the_worker_is_still_storing() -> Result<(), Box<dyn Er
         directory.path().join("logs"),
     )?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let control = ControlRole::new(control_store, clock, places, "test".to_owned());
     control
@@ -661,7 +665,7 @@ async fn keeps_a_pod_that_the_worker_is_still_storing() -> Result<(), Box<dyn Er
     let serving = spawn(serve(worker_end, worker.clone()));
     let syncing = spawn({
         let control = control.clone();
-        let first = client(control_end).await?;
+        let first = client(pamir_grpc_transport::client(control_end).await?);
         async move { control.sync(first).await.is_err() }
     });
     // The worker has the namespace on disk before the disk is slow.
@@ -688,7 +692,7 @@ async fn keeps_a_pod_that_the_worker_is_still_storing() -> Result<(), Box<dyn Er
     spawn(serve(worker_end, worker.clone()));
     spawn({
         let control = control.clone();
-        let second = client(control_end).await?;
+        let second = client(pamir_grpc_transport::client(control_end).await?);
         async move { control.sync(second).await.is_err() }
     });
     control.wait_in_step(true).await;
@@ -711,9 +715,9 @@ async fn keeps_a_pod_that_the_worker_is_still_storing() -> Result<(), Box<dyn Er
 
     let mut events = control.watch();
     disk.go_on();
-    // The test stands in for the engine.
+    // The test stands in for the pod runner.
     while let Some(step) = steps.recv().await {
-        writeln!(seen, "the engine: {step:?}")?;
+        writeln!(seen, "the pod runner: {step:?}")?;
         match step {
             Effect::StopRun { run, reason } => {
                 worker
@@ -752,16 +756,292 @@ async fn keeps_a_pod_that_the_worker_is_still_storing() -> Result<(), Box<dyn Er
     the first stream broke: true
     in step again, with 0 pods at the worker: Some(("id-1", Removed))
     a start under the name: Refused(BeingRemoved { key: PodKey { namespace: "shop", name: "web" } })
-    the engine: WorkerConfigChanged
-    the engine: NamespaceConfigChanged { namespace: "shop" }
-    the engine: StartRun { run: 1 }
-    the engine: StopRun { run: 1, reason: "stopped" }
-    the engine: RemovePod { pod_id: "id-1" }
+    the pod runner: WorkerConfigChanged
+    the pod runner: NamespaceConfigChanged { namespace: "shop" }
+    the pod runner: StartRun { run: 1 }
+    the pod runner: StopRun { run: 1, reason: "stopped" }
+    the pod runner: RemovePod { pod_id: "id-1" }
     a start once it is gone: Stored([SendPod { pod_id: "id-3" }, PodChanged { pod_id: "id-3" }])
     "#);
     drop(control);
     drop(worker);
     drop(steps);
+    threads.finish().await;
+    Ok(())
+}
+
+/// A relay that hands each sync stream over to the test.
+struct FakeRelay(Handoff<Streaming<relay_schema::SyncRequest>, relay_schema::SyncResponse>);
+
+#[tonic::async_trait]
+impl RelayService for FakeRelay {
+    async fn get_relay(
+        &self,
+        request: Request<relay_schema::GetRelayRequest>,
+    ) -> Result<Response<relay_schema::GetRelayResponse>, Status> {
+        if request.into_inner().schema_hash != pamir_relay_api::SCHEMA_HASH {
+            return Err(Status::failed_precondition("pamird has another schema"));
+        }
+        Ok(Response::new(relay_schema::GetRelayResponse {
+            release: "fake".to_owned(),
+            schema_hash: pamir_relay_api::SCHEMA_HASH.to_vec(),
+        }))
+    }
+
+    type SyncStream = ReceiverStream<Result<relay_schema::SyncResponse, Status>>;
+
+    async fn sync(
+        &self,
+        request: Request<Streaming<relay_schema::SyncRequest>>,
+    ) -> Result<Response<Self::SyncStream>, Status> {
+        self.0.hand(request.into_inner()).map(Response::new)
+    }
+}
+
+/// A registry that hands each sync stream over to the test.
+struct FakeRegistry(
+    Handoff<Streaming<registry_schema::SyncRequest>, registry_schema::SyncResponse>,
+);
+
+#[tonic::async_trait]
+impl RegistryService for FakeRegistry {
+    async fn get_registry(
+        &self,
+        request: Request<registry_schema::GetRegistryRequest>,
+    ) -> Result<Response<registry_schema::GetRegistryResponse>, Status> {
+        if request.into_inner().schema_hash != pamir_registry_api::SCHEMA_HASH {
+            return Err(Status::failed_precondition("pamird has another schema"));
+        }
+        Ok(Response::new(registry_schema::GetRegistryResponse {
+            release: "fake".to_owned(),
+            schema_hash: pamir_registry_api::SCHEMA_HASH.to_vec(),
+        }))
+    }
+
+    type SyncStream = ReceiverStream<Result<registry_schema::SyncResponse, Status>>;
+
+    async fn sync(
+        &self,
+        request: Request<Streaming<registry_schema::SyncRequest>>,
+    ) -> Result<Response<Self::SyncStream>, Status> {
+        self.0.hand(request.into_inner()).map(Response::new)
+    }
+}
+
+/// A pamird started again over the same stores tells a relay and a registry
+/// what the one before it did. The first is given a namespace and two pods, of
+/// which one has a running run, and neither service. The roles come into step
+/// without them. The second pamird is given nothing, and lists the namespace
+/// and the running run from its stores.
+#[tokio::test(flavor = "current_thread")]
+async fn lists_the_same_after_a_restart() -> Result<(), Box<dyn Error>> {
+    let directory = tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
+    let mut seen = String::new();
+    let mut lists = Vec::new();
+    // The namespace's id is random.
+    let mut id = String::new();
+    for first in [true, false] {
+        // A unix socket's path holds at most 107 bytes, more than the target
+        // directory's path leaves.
+        let sockets = tempdir()?;
+        let threads = TestThreads::default();
+        let (control_store, _) = Database::<Control>::open(
+            &threads,
+            "control-db",
+            Settings::new(directory.path().join("control")),
+        )
+        .await?;
+        let (worker_store, _) = Database::<Worker>::open(
+            &threads,
+            "worker-db",
+            Settings::new(directory.path().join("worker")),
+        )
+        .await?;
+        worker_store.change(settings()).await;
+        let clock = Clock::new(UNIX_EPOCH);
+        let (worker, mut steps) = WorkerRole::new(
+            &threads,
+            worker_store,
+            Facts {
+                content_directory: "/var/lib/containerd/content".to_owned(),
+                snapshots_directory: "/var/lib/containerd/snapshots".to_owned(),
+                ..Facts::default()
+            },
+            clock,
+            directory.path().join("logs"),
+        )?;
+        let places = Places {
+            registry_socket: sockets.path().join("registry-api.sock"),
+            namespaces: directory.path().join("ns"),
+            socket_user: getuid().as_raw(),
+            socket_group: getgid().as_raw(),
+        };
+        fs::create_dir_all(&places.namespaces)?;
+        let control = ControlRole::new(control_store, clock, places.clone(), "test".to_owned());
+        worker.tell_relay_of_running_runs();
+        let relay_socket = sockets.path().join("relay-api.sock");
+        let keeping = spawn(worker.clone().keep_relay(bind(&relay_socket, 0o600, None)?));
+        if first {
+            control
+                .configure(Configuration {
+                    namespaces: vec![Namespace {
+                        namespace_config: Some(NamespaceConfig {
+                            namespace: "shop".to_owned(),
+                            ..NamespaceConfig::default()
+                        }),
+                        ..Namespace::default()
+                    }],
+                    ..Configuration::default()
+                })
+                .await?;
+            for name in ["web", "cache"] {
+                control
+                    .hand(ControlChange::Start(Start {
+                        key: PodKey {
+                            namespace: "shop".to_owned(),
+                            name: name.to_owned(),
+                        },
+                        manager: Manager::Operator,
+                        spec: spec(),
+                        pod_id: format!("id-{name}"),
+                        spec_id: format!("id-{name}-spec"),
+                        now: Timestamp::default(),
+                    }))
+                    .await;
+            }
+        }
+        let joined = join(control.clone(), worker.clone()).await?;
+        control.wait_in_step(true).await;
+        if first {
+            // The test stands in for the pod runner, which says of one run that
+            // it runs, and tells the relay of it.
+            let run = loop {
+                if let Effect::StartRun { run } = steps.recv().await.ok_or("the steps ended")?
+                    && worker
+                        .database()
+                        .snapshot()
+                        .state()
+                        .run(run)
+                        .map(|run| &*run.pod_id)
+                        == Some("id-web")
+                {
+                    break run;
+                }
+            };
+            let now = worker.now();
+            worker.hand(WorkerChange::RunRunning { run, now }).await;
+            worker.tell_relay(run);
+        }
+        let (handoff, mut relay_streams) = Handoff::new();
+        spawn(pamir_relay_api::serve(
+            UnixStream::connect(&relay_socket).await?,
+            FakeRelay(handoff),
+        ));
+        let (handoff, mut registry_streams) = Handoff::new();
+        spawn(pamir_registry_api::serve(
+            UnixStream::connect(&places.registry_socket).await?,
+            FakeRegistry(handoff),
+        ));
+        let Handed { mut incoming, .. } = relay_streams.recv().await.ok_or("no stream")?;
+        let mut list = Vec::new();
+        while let Some(message) = incoming.message().await? {
+            let last = matches!(
+                message.statement,
+                Some(relay_schema::sync_request::Statement::Complete(_))
+            );
+            list.push(format!("the relay: {:?}", message.statement));
+            if last {
+                break;
+            }
+        }
+        let Handed { mut incoming, .. } = registry_streams.recv().await.ok_or("no stream")?;
+        while let Some(message) = incoming.message().await? {
+            let last = matches!(
+                message.statement,
+                Some(registry_schema::sync_request::Statement::Complete(_))
+            );
+            if let Some(registry_schema::sync_request::Statement::Namespace(namespace)) =
+                &message.statement
+            {
+                id.clone_from(&namespace.id);
+            }
+            list.push(format!("the registry: {:?}", message.statement));
+            if last {
+                break;
+            }
+        }
+        lists.push(list);
+        keeping.abort();
+        drop(joined);
+        drop(control);
+        drop(worker);
+        threads.finish().await;
+    }
+    writeln!(seen, "{}", lists[0].join("\n").replace(&id, "its id"))?;
+    writeln!(seen, "the same after a restart: {}", lists[0] == lists[1])?;
+    assert_snapshot!(seen, @r#"
+    the relay: Some(Machine(Machine { generation: 0, published_ports: [], connection_limits: Some(ConnectionLimits { connections: Some(150000), tenant_connections: Some(128000), published_port_connections: Some(4096), pipes: Some(37500) }), output_limits: Some(OutputLimits { rate_bytes: Some(1048576), size_bytes: Some(10000000) }) }))
+    the relay: Some(Namespace(Namespace { namespace: "shop", api_callers: [], registry_callers: [], resolvers: [], pod_connection_limit: Some(1024) }))
+    the relay: Some(Pod(Pod { namespace: "shop", name: "web", run_number: 2, manager: Operator, labels: {}, netshim_wire_format: None, egress_proxy: None, listeners: [], upstreams: [], containers: ["app"], address: None }))
+    the relay: Some(Complete(Complete))
+    the registry: Some(Machine(Machine { reserve_bytes: Some(5000000000), content_directory: "/var/lib/containerd/content", snapshots_directory: "/var/lib/containerd/snapshots" }))
+    the registry: Some(Namespace(Namespace { namespace: "shop", keys: [], limits: Some(Limits { push_bytes: None, repository_bytes: None, namespace_bytes: None }), id: "its id" }))
+    the registry: Some(Complete(Complete))
+    the same after a restart: true
+    "#);
+    Ok(())
+}
+
+/// pamird ends where the registry's socket cannot be bound, and names it, as it
+/// does for the socket of the relay: the roles could not come into step without
+/// it. Here the directory for the socket is missing.
+#[tokio::test(flavor = "current_thread")]
+async fn ends_with_why_the_roles_cannot_sync() -> Result<(), Box<dyn Error>> {
+    let directory = tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
+    let sockets = tempdir()?;
+    let threads = TestThreads::default();
+    let (control_store, _) = Database::<Control>::open(
+        &threads,
+        "control-db",
+        Settings::new(directory.path().join("control")),
+    )
+    .await?;
+    let (worker_store, _) = Database::<Worker>::open(
+        &threads,
+        "worker-db",
+        Settings::new(directory.path().join("worker")),
+    )
+    .await?;
+    let clock = Clock::new(UNIX_EPOCH);
+    let (worker, _steps) = WorkerRole::new(
+        &threads,
+        worker_store,
+        Facts {
+            content_directory: "/var/lib/containerd/content".to_owned(),
+            snapshots_directory: "/var/lib/containerd/snapshots".to_owned(),
+            ..Facts::default()
+        },
+        clock,
+        directory.path().join("logs"),
+    )?;
+    let control = ControlRole::new(
+        control_store,
+        clock,
+        Places {
+            registry_socket: sockets.path().join("missing/registry-api.sock"),
+            namespaces: directory.path().join("ns"),
+            socket_user: getuid().as_raw(),
+            socket_group: getgid().as_raw(),
+        },
+        "test".to_owned(),
+    );
+    let mut joined = join(control.clone(), worker.clone()).await?;
+    let ended = joined.ended().await.to_string();
+    let sockets_path = sockets.path().to_string_lossy();
+    assert_snapshot!(ended.replace(&*sockets_path, ""), @"the roles can sync no more: `/missing/registry-api.sock` could not be bound: No such file or directory (os error 2)");
+    drop(joined);
+    drop(control);
+    drop(worker);
     threads.finish().await;
     Ok(())
 }

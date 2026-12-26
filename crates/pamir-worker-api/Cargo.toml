@@ -12,23 +12,26 @@ workspace = true
 
 [dependencies]
 http.workspace = true
-hyper = { workspace = true, features = ["client", "http2", "server"] }
-hyper-util = { workspace = true, features = ["service", "tokio"] }
+hyper.workspace = true
+pamir-grpc-transport.workspace = true
 pamir-records.workspace = true
 prost.workspace = true
-tokio = { workspace = true, features = ["rt", "sync"] }
+tokio.workspace = true
 tonic = { workspace = true, features = ["codegen", "server"] }
 tonic-prost.workspace = true
-tower-service.workspace = true
 
 [build-dependencies]
+prost.workspace = true
 protox.workspace = true
+sha2.workspace = true
 tonic-prost-build.workspace = true
 
 [dev-dependencies]
 insta.workspace = true
 pamir-database.workspace = true
-pamir-state-files.workspace = true
+pamir-identifiers.workspace = true
+pamir-registry-api.workspace = true
+pamir-relay-api.workspace = true
 prost-types.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "sync"] }
 tokio-stream.workspace = true

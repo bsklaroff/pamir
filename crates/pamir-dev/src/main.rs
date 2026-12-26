@@ -18,7 +18,8 @@ struct Arguments {
 #[derive(Subcommand)]
 enum Command {
     /// Write the reference pages from the comments in the schemas: the API's,
-    /// and the internal ones of pamird's records and of the worker API.
+    /// and the internal ones of pamird's records and of the worker, relay, and
+    /// registry APIs.
     GenerateReferences {
         /// Write nothing, and fail if a page on disk is out of date.
         #[arg(long)]
@@ -60,6 +61,13 @@ const RECORDS_REFERENCE: &str = "docs/reference/internals/records-schema.md";
 /// Where the reference of the worker API is kept, from the repository's root.
 const WORKER_API_REFERENCE: &str = "docs/reference/internals/worker-api-schema.md";
 
+/// Where the reference of the relay API is kept, from the repository's root.
+const RELAY_API_REFERENCE: &str = "docs/reference/internals/relay-api-schema.md";
+
+/// Where the reference of the registry API is kept, from the repository's
+/// root.
+const REGISTRY_API_REFERENCE: &str = "docs/reference/internals/registry-api-schema.md";
+
 /// The paragraph under the title of the records' schema.
 const RECORDS_INTRODUCTION: &str = "The messages of pamird's records, generated from the comments \
      in their schema.\n[Records](records.md) describes how each role stores them.";
@@ -68,6 +76,15 @@ const RECORDS_INTRODUCTION: &str = "The messages of pamird's records, generated 
 const WORKER_API_INTRODUCTION: &str = "The calls and messages of the worker API, generated from \
      the comments in its schema.\n[Worker API](worker-api.md) describes how the two roles use them. \
      The records that they carry are in\n[Records schema](records-schema.md).";
+
+/// The paragraph under the title of the relay API's schema.
+const RELAY_API_INTRODUCTION: &str = "The calls and messages of the relay API, generated from the \
+     comments in its schema.\n[Relay API](relay-api.md) describes how pamird and the relay use them.";
+
+/// The paragraph under the title of the registry API's schema.
+const REGISTRY_API_INTRODUCTION: &str = "The calls and messages of the registry API, generated \
+     from the comments in its schema.\n[Registry API](registry-api.md) describes how pamird and the \
+     registry use them.";
 
 #[expect(
     clippy::print_stderr,
@@ -146,6 +163,24 @@ fn generate_references(root: &Path, check: bool) -> Result<(), Box<dyn Error>> {
                     root: records,
                     page: "records-schema.md",
                 }),
+            },
+        ),
+        (
+            RELAY_API_REFERENCE,
+            Page {
+                title: "Relay API schema",
+                introduction: Some(RELAY_API_INTRODUCTION),
+                root: root.join("crates/pamir-relay-api/proto"),
+                imports: None,
+            },
+        ),
+        (
+            REGISTRY_API_REFERENCE,
+            Page {
+                title: "Registry API schema",
+                introduction: Some(REGISTRY_API_INTRODUCTION),
+                root: root.join("crates/pamir-registry-api/proto"),
+                imports: None,
             },
         ),
     ];

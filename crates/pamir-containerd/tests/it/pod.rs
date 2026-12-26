@@ -126,7 +126,7 @@ async fn told(followed: &mut Receiver<Followed>, killed: bool) -> Result<String,
     Ok(lines)
 }
 
-/// A container's start and its end, as the engine makes them.
+/// A container's start and its end, as the pod runner makes them.
 ///
 /// The layer prepared for a container is kept by the namespace's start lease
 /// until the container that names it exists, and afterwards by the container.

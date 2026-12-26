@@ -47,8 +47,14 @@ message WorkerStatus {
   uint64 generation = 1;
   // The problems the worker found with that config, one sentence for each.
   repeated string problems = 2;
-  // The published ports that the relay could not bind.
+  // The published ports that the relay could not bind. It is empty until
+  // `ports_answered` is set.
   repeated UnboundPort unbound_ports = 3;
+  // Whether the relay that is connected has answered for the published ports
+  // of the config that the worker holds. While it is set, every port that
+  // `unbound_ports` does not name is bound. While it is not, whether any port
+  // is bound is not known.
+  bool ports_answered = 4;
 }
 
 // The status of a namespace's config on a worker, as the worker reports it.

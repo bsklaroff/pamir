@@ -65,15 +65,6 @@ allow = [
   "time",
 ]
 
-# serde_json's `arbitrary_precision` changes how a number reads and compares.
-# pamir-state-files refuses a file unless it compares equal to what the reader
-# would write, so the feature would change what a reader takes. Cargo turns
-# a feature on for every crate that links serde_json, so this check reads
-# the whole tree.
-[[bans.features]]
-crate = "serde_json"
-deny = ["arbitrary_precision"]
-
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"

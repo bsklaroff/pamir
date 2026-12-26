@@ -4,7 +4,10 @@
 use std::{error::Error, fmt::Write};
 
 use insta::assert_snapshot;
-use pamir_identifiers::{ContainerName, HostPath, Hostname, Namespace, PodName, SocketName};
+use pamir_identifiers::{
+    ContainerName, HostPath, Hostname, Namespace, NamespaceSocket, PodName, Printer, Run,
+    RunNumber, SocketName, Stream,
+};
 
 /// A name must be a DNS label, so it cannot lead a path astray.
 #[test]
@@ -209,6 +212,77 @@ fn a_host_path_names_one_place() -> Result<(), Box<dyn Error>> {
     /srv/shop/data under /srv/shop: true
     /srv/shopping under /srv/shop: false
     /srv under /srv/shop: false
+    "#);
+    Ok(())
+}
+
+/// A run prints as its three parts joined by dots, and two pods whose names
+/// differ only in where a `-` falls have two names. Each printer has a FIFO for
+/// each stream, and a namespace two sockets.
+#[test]
+fn a_runs_things_are_named_for_it() -> Result<(), Box<dyn Error>> {
+    let mut names = String::new();
+    for (namespace, pod, number) in [
+        ("web", "ws-3", 184),
+        ("a-b", "c", 0),
+        ("a", "b-c", u64::MAX),
+    ] {
+        let run = Run {
+            namespace: namespace.parse()?,
+            pod: pod.parse()?,
+            number: RunNumber::new(number),
+        };
+        writeln!(names, "{run}")?;
+    }
+    for (printer, stream) in [
+        (Printer::Container("app".parse()?), Stream::Output),
+        (Printer::Container("app".parse()?), Stream::Errors),
+        (Printer::Netshim, Stream::Output),
+    ] {
+        writeln!(names, "{}", printer.fifo(stream))?;
+    }
+    for socket in [NamespaceSocket::Api, NamespaceSocket::Registry] {
+        writeln!(names, "{}", socket.file())?;
+    }
+    assert_snapshot!(names, @"
+    web.ws-3.184
+    a-b.c.0
+    a.b-c.18446744073709551615
+    app.stdout
+    app.stderr
+    netshim.stdout
+    api.sock
+    registry.sock
+    ");
+    Ok(())
+}
+
+/// A run number is written one way: in decimal digits, with no 0 ahead of the
+/// others.
+#[test]
+fn a_run_number_reads_one_way() -> Result<(), Box<dyn Error>> {
+    let mut outcomes = String::new();
+    for text in [
+        "0",
+        "184",
+        "18446744073709551615",
+        "18446744073709551616",
+        "0184",
+        "+1",
+        "",
+        "é",
+    ] {
+        writeln!(outcomes, "{text:?}: {:?}", text.parse::<RunNumber>())?;
+    }
+    assert_snapshot!(outcomes, @r#"
+    "0": Ok(RunNumber(0))
+    "184": Ok(RunNumber(184))
+    "18446744073709551615": Ok(RunNumber(18446744073709551615))
+    "18446744073709551616": Err(RunNumberError)
+    "0184": Err(RunNumberError)
+    "+1": Err(RunNumberError)
+    "": Err(RunNumberError)
+    "é": Err(RunNumberError)
     "#);
     Ok(())
 }

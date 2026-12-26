@@ -1,11 +1,11 @@
 # Worker API
 
-pamird has two roles. The control role holds what callers asked for, and the worker role runs the
-pods of one machine. The worker API is the gRPC API between them: the worker role serves it, and the
-control role is its only client.
+The worker API is the gRPC API between [pamird](pamird.md)'s two roles, control and worker. The
+worker role serves it, and the control role is its only client.
 
-On one machine, both roles run in the same pamird, joined by a pipe in memory. Neither role calls
-the other's code, so a network connection to a pamird on another machine can take the pipe's place.
+On the control node, both roles run in the same pamird, joined by a pipe in memory. Neither role
+calls the other's code, so a network connection to a pamird on another node can take the pipe's
+place.
 
 The `pamir-worker-api` crate holds the API's schema, in `proto/pamir/worker`, and the code
 generated from it. The worker API is internal, so its schema is kept apart from that of Pamir's
@@ -15,18 +15,23 @@ schema. [Worker API schema](worker-api-schema.md) describes every call and messa
 
 ## The connection
 
-The crate's `serve` serves the worker API on a connection, and its `client` makes a client of one.
-Both work over anything that reads and writes bytes, and speak HTTP/2 on it. `pamird::join` makes
-the pipe, with tokio's `duplex`, and starts both ends.
+The crate's `serve` serves the worker API on a connection, which can be anything that reads and
+writes bytes. The other end is made a `Connection` by `pamir_grpc_transport::client`, and a client
+by the crate's `client`. Both ends speak HTTP/2. `pamird::join` makes the pipe, with tokio's
+`duplex`, and starts both ends.
 
-The crate also defines two constants that both ends use:
+The connection and the workings of the sync stream are in the `pamir-grpc-transport` crate, since
+the [relay API](relay-api.md) and the [registry API](registry-api.md) use them too.
 
-- **`REVISION`** is the version of the worker API that a build speaks. The control role refuses a
-  worker that speaks another. The roles of one pamird are always the same build, so `just proto`
-  does not check the schema for breaking changes.
-- **`LARGEST_MESSAGE`** is the most bytes that a message can have, 16 MiB. The
-  [records' limits](records.md#limits) keep every message below 5 MiB, so none is refused for its
-  size.
+Both ends also use two constants:
+
+- **`SCHEMA_HASH`** is the SHA-256 hash of the schema that a build was made with, including its
+  comments and the parts of the records' schema that it imports. The control role refuses a worker
+  whose hash differs, so two versions of the schema are never mixed, and `just proto` does not check
+  the schema for breaking changes.
+- **`LARGEST_MESSAGE`** is the most bytes that a message can have, 5 MiB. It is in
+  `pamir-grpc-transport`, and is the same for the three APIs. The [records'
+  limits](records.md#limits) keep every message within it, so none is refused for its size.
 
 ## gRPC methods
 
@@ -34,7 +39,7 @@ The worker role serves three methods, and the control role calls them:
 
 | Method | Does |
 |---|---|
-| `GetWorker` | returns the worker's release and revision, and facts about its machine, such as where containerd keeps its store |
+| `GetWorker` | returns the worker's release and schema hash, and facts about its machine, such as where containerd keeps its store |
 | `Sync` | opens the [sync stream](#the-sync-stream), which keeps the worker in step with the control role, and is how pods are started and stopped |
 | `ListPodRuns` | returns the runs that the worker keeps for a pod, with their specs |
 
@@ -45,7 +50,7 @@ for as long as the roles are joined, and pamird keeps one open at a time.
 
 Each stream begins with a full sync, in which each side sends everything it has:
 
-1. The control role calls `GetWorker`, and checks the worker's revision.
+1. The control role calls `GetWorker`, and checks the worker's schema hash.
 2. The worker sends the status of everything it has: itself, each namespace, and each pod, and then
    `Complete`. The control role stores them all as one change, `TakeAllStatuses`. That change also
    drops the status of each namespace whose config the worker does not hold. If the worker no longer
@@ -68,9 +73,9 @@ that ends a full sync, are never merged, and a pod that changes both before and 
 twice.
 
 A pod is always sent in its latest state, but the latest config that it needs may still be further
-back in the queue. So the control role remembers which generation of each config it last sent on the
+back in the queue. So the control role remembers which version of each config it last sent on the
 stream. Before it sends a pod, it looks at the worker's config and the config of the pod's
-namespace. If the worker has not been sent the latest generation of one, the control role sends that
+namespace. If the worker has not been sent the latest version of one, the control role sends that
 config ahead of the pod.
 
 ### Receiving
@@ -86,9 +91,9 @@ if its caller has gone, such as a client that disconnected after its request was
 
 ### When the stream ends
 
-The sync stream ends on any error, when the worker's statuses are cut short, or when either side
-cannot store a change. pamird then waits, and opens a new one. No single message is ever retried,
-because the new stream's full sync sends everything again.
+The sync stream ends on any error, when the worker's statuses are cut short, when the worker leaves
+10,000 changes unread, or when either side cannot store a change. pamird then waits, and opens a new
+one. No single message is ever retried, because the new stream's full sync sends everything again.
 
 pamird waits one second before the first new stream, and doubles the wait each time, up to a minute,
 so a failure that repeats, such as a full disk, is not retried every second. Once a stream has
@@ -99,7 +104,8 @@ stream, even if its connection still seems open, because a message that was on i
 older than what the new stream says. For example, a pod's start that arrived late could otherwise
 start the pod after the worker had said that it was gone.
 
-pamird exits if the pipe is gone, if the revisions differ, or if a store fails.
+pamird exits if the pipe is gone, if the schemas differ, if the registry's socket cannot be made, or
+if a store fails.
 
 ## Retention sweeps
 
@@ -134,7 +140,8 @@ Each crate tests its own part:
 
 | Crate | Tests |
 |---|---|
-| `pamir-worker-api` | the connection, the outbox, the size of the largest messages, and a simulation of both roles |
+| `pamir-grpc-transport` | the outbox, the connection, and the workings of the sync stream |
+| `pamir-worker-api` | the API over a pipe, the size of the largest messages, and a simulation of both roles |
 | `pamir-worker` | the real worker role, with the test as its control role |
 | `pamir-control` | the real control role, with a fake worker that the test serves from the generated service |
 | `pamird` | both real roles together, on stores in temporary directories, including some whose disk is full or slow |

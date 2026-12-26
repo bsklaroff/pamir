@@ -4,9 +4,10 @@
 //! anything on the host. The relay asks when it comes to have an `internet`
 //! pod. pamird keeps no copy, so while the relay is away nothing holds them.
 //!
-//! The exchange is one message: the version of the relay's format, four
-//! bytes in the host's order, and two descriptors, the datagram socket and
-//! then the listening one.
+//! The exchange is one message: the hash of the relay API's schema that pamird
+//! has, 32 bytes, and two descriptors, the datagram socket and then the
+//! listening one. The relay takes the sockets only from a pamird that it could
+//! be told things by, one of the same schema.
 
 use std::{
     error::Error,
@@ -59,10 +60,11 @@ fn bind_here(address: Ipv4Addr) -> io::Result<ResolverSockets> {
     })
 }
 
-/// Sends `sockets` and `version` on `connection`, as one message.
+/// Sends `sockets` on `connection`, with the hash of the relay API's schema, as
+/// one message.
 pub fn send_sockets(
     connection: BorrowedFd<'_>,
-    version: u32,
+    schema_hash: &[u8; 32],
     sockets: &ResolverSockets,
 ) -> io::Result<()> {
     let descriptors = [sockets.datagram.as_fd(), sockets.listening.as_fd()];
@@ -71,25 +73,25 @@ pub fn send_sockets(
     if !control.push(SendAncillaryMessage::ScmRights(&descriptors)) {
         return Err(io::Error::other("no room for two descriptors"));
     }
-    let bytes = version.to_ne_bytes();
     let sent = sendmsg(
         connection,
-        &[IoSlice::new(&bytes)],
+        &[IoSlice::new(schema_hash)],
         &mut control,
         SendFlags::empty(),
     )?;
-    if sent != bytes.len() {
-        return Err(io::Error::other("the version was cut short"));
+    if sent != schema_hash.len() {
+        return Err(io::Error::other("the hash was cut short"));
     }
     Ok(())
 }
 
-/// Receives the version and the two sockets on `connection`, as the relay
-/// does.
+/// Receives the two sockets on `connection`, as the relay does, from a pamird
+/// whose relay API has the schema of the hash `schema_hash`.
 pub fn receive_sockets(
     connection: BorrowedFd<'_>,
-) -> Result<(u32, ResolverSockets), ExchangeError> {
-    let mut bytes = [0; 4];
+    schema_hash: &[u8; 32],
+) -> Result<ResolverSockets, ExchangeError> {
+    let mut bytes = [0; 32];
     let mut space = [MaybeUninit::uninit(); cmsg_space!(ScmRights(2))];
     let mut control = RecvAncillaryBuffer::new(&mut space);
     let received = recvmsg(
@@ -120,13 +122,11 @@ pub fn receive_sockets(
     }
     let mut descriptors = descriptors.into_iter();
     match (descriptors.next(), descriptors.next(), descriptors.next()) {
-        (Some(datagram), Some(listening), None) => Ok((
-            u32::from_ne_bytes(bytes),
-            ResolverSockets {
-                datagram,
-                listening,
-            },
-        )),
+        (Some(_), Some(_), None) if bytes != *schema_hash => Err(ExchangeError::Schema),
+        (Some(datagram), Some(listening), None) => Ok(ResolverSockets {
+            datagram,
+            listening,
+        }),
         _ => Err(ExchangeError::Descriptors),
     }
 }
@@ -139,10 +139,12 @@ pub enum ExchangeError {
     /// pamird closed the connection with nothing sent: it could not bind
     /// the sockets.
     Closed,
-    /// The version was cut short.
+    /// The hash was cut short.
     Short,
     /// The message held other than two descriptors.
     Descriptors,
+    /// pamird's relay API has another schema.
+    Schema,
 }
 
 impl Display for ExchangeError {
@@ -152,9 +154,12 @@ impl Display for ExchangeError {
             ExchangeError::Closed => {
                 formatter.write_str("pamird closed the connection without the sockets")
             }
-            ExchangeError::Short => formatter.write_str("the version was cut short"),
+            ExchangeError::Short => formatter.write_str("the hash was cut short"),
             ExchangeError::Descriptors => {
                 formatter.write_str("the message did not hold the two sockets")
+            }
+            ExchangeError::Schema => {
+                formatter.write_str("pamird was built with another schema of the relay API")
             }
         }
     }

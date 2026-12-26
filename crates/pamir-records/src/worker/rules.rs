@@ -100,9 +100,9 @@ pub(super) fn due(state: &WorkerState, pod: &Pod, spec: &PodSpec, ended: Option<
 }
 
 /// The status of the pod with the id `pod_id`, as the worker sends it, with
-/// what the engine holds in memory: until when a pod that restarts by itself
-/// waits, and the relay's reason for no longer carrying the run, where it
-/// gave one.
+/// what the pod runner holds in memory: until when a pod that restarts by
+/// itself waits, and the relay's reason for no longer carrying the run, where
+/// it gave one.
 pub fn pod_status(
     state: &WorkerState,
     pod_id: &str,
@@ -164,12 +164,13 @@ pub fn namespace_status(state: &WorkerState, namespace: &str) -> Option<Namespac
 }
 
 /// The status of the worker, as the records give it: the generation of the
-/// config it holds. The caller adds the relay's unbound ports, which are not
-/// in the records.
+/// config it holds. The caller adds the relay's answer about the published
+/// ports, which is not in the records.
 pub fn worker_status(state: &WorkerState) -> WorkerStatus {
     WorkerStatus {
         generation: state.worker_config().map_or(0, |config| config.generation),
         problems: Vec::new(),
+        ports_answered: false,
         unbound_ports: Vec::new(),
     }
 }
@@ -199,24 +200,24 @@ pub struct StartPlan {
     /// The changes to hand the store, in order: each run that was live and of
     /// which no container runs now, ended with its reason.
     pub changes: Vec<WorkerChange>,
-    /// The live runs whose containers are running, which the engine takes up
-    /// as they are.
+    /// The live runs whose containers are running, which the pod runner takes
+    /// up as they are.
     pub taken_up: Vec<u64>,
     /// The live runs with a container running that are to end, each with its
     /// reason: the pod is to be stopped or removed, or is at a newer
-    /// generation, or pamird stopped while the run was starting. The engine
+    /// generation, or pamird stopped while the run was starting. The pod runner
     /// stops each, and hands `EndRun` once no container of it runs, since the
     /// run's host ids and addresses are free from then on.
     pub stopping: Vec<(u64, &'static str)>,
     /// The runs that hold a pair of addresses and had ended before pamird
-    /// stopped, or are ended by `changes`. The engine hands `FreeAddress` for
-    /// each, once the changes are stored and the netwall's tables are loaded
-    /// without it.
+    /// stopped, or are ended by `changes`. The pod runner hands `FreeAddress`
+    /// for each, once the changes are stored and the netwall's tables are
+    /// loaded without it.
     pub freeing: Vec<u64>,
-    /// The blocks of addresses that were being given up. The engine hands
+    /// The blocks of addresses that were being given up. The pod runner hands
     /// `GiveUpBlock` for each, once the tables are loaded without it.
     pub giving_up: Vec<u32>,
-    /// The pods being removed, whose removal the engine goes on with.
+    /// The pods being removed, whose removal the pod runner goes on with.
     pub removals: Vec<String>,
     /// The pods with no live run that are due one. A pod whose live run a
     /// change ends is said due by that change.

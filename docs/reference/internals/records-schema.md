@@ -639,7 +639,8 @@ it.
 |---|---|---|
 | `generation` | `uint64` | The generation of the `WorkerConfig` that the worker holds. It is 0 if the worker holds none. |
 | `problems` | repeated `string` | The problems the worker found with that config, one sentence for each. |
-| `unbound_ports` | repeated [`UnboundPort`](#pamir.records.shared.UnboundPort) | The published ports that the relay could not bind. |
+| `unbound_ports` | repeated [`UnboundPort`](#pamir.records.shared.UnboundPort) | The published ports that the relay could not bind. It is empty until `ports_answered` is set. |
+| `ports_answered` | `bool` | Whether the relay that is connected has answered for the published ports of the config that the worker holds. While it is set, every port that `unbound_ports` does not name is bound. While it is not, whether any port is bound is not known. |
 
 <a id="pamir.records.shared.NamespaceStatus"></a>
 

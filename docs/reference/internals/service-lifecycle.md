@@ -2,12 +2,14 @@
 
 pamird, the relay, and the registry each run as a systemd service. The `pamir-service-lifecycle`
 crate holds what they have in common as services: the event loop, job threads, locked memory,
-systemd's readiness and watchdog, signals, logging, and the watching and reading of a directory of
-state files. It also has three smaller parts:
+systemd's readiness and watchdog, signals, logging, the watching of a directory, and the sockets
+that connect the services. It also has five smaller parts:
 
+- `paths`: the paths of the directories and sockets that the services share
 - `Clock`: the time of day, which a test can move
 - `Backoff`: the wait before trying again something that failed, which doubles with each failure up
   to a limit, and starts over after a success
+- `LogLimit`: a limit on [repeated warnings](#repeated-warnings)
 - `directories`: making a directory with a given owner and mode
 
 netshim does not depend on the crate. It runs in a pod, where there is no systemd and no lock, and
@@ -26,7 +28,7 @@ The loop runs these tasks:
 | the service's own future | the service's work; `run` drives it, and ends the service once it returns |
 | the notifier | sends systemd its words, `WATCHDOG=1` among them ([Notifications](#notifications)) |
 | the signal task | waits for `SIGTERM` and `SIGINT`, asks the service to stop at the first, and ends the process at a second ([Stopping](#stopping)) |
-| tasks the service spawns | the service's own concurrent work, such as a task for each connection a server takes ([pamird's tasks](#pamirds-tasks)) |
+| tasks the service spawns | the service's own concurrent work, such as a task for each connection a server takes ([pamird's tasks](pamird.md#tasks)) |
 
 tokio's I/O and time drivers are not tasks: the loop runs them when no task is ready.
 
@@ -34,20 +36,6 @@ Work that would make the loop wait goes to a named `JobThread` instead: a task h
 job with `JobThread::hand`, which queues it and returns at once ([Job threads](#job-threads)). Such
 work never goes to tokio's pool for blocking calls. `clippy.toml` refuses `spawn_blocking` and
 `lookup_host`, which start work in that pool.
-
-### pamird's tasks
-
-Among the tasks that pamird spawns are these:
-
-| Task | Does |
-|---|---|
-| the connection's | carries the [worker API](worker-api.md) between the two roles |
-| the sync stream's, in the control role | opens the sync stream, and opens a new one after it ends |
-| the sync stream's, in the worker role | one task reads what the control role sends, and one sends what the worker reports |
-| each role's settling task | acts on each change that the role's store has taken |
-| each role's [retention sweep](worker-api.md#retention-sweeps) | removes ended pods and runs once their time is up |
-| the control role's file task | writes the registry's files and the namespaces' directories again after a failure |
-| the engine's | receives the steps that the worker role's changes ask for, and logs them |
 
 ## Job threads
 
@@ -99,7 +87,7 @@ them. The units are in `systemd/`, and [install](../installer.md) writes them.
 | `Restart=always` | systemd restarts a service no matter what ended it, including the watchdog |
 | `TimeoutStopSec=10` | systemd sends `SIGKILL` to a service that has not exited 10 seconds after `SIGTERM` |
 | `LimitMEMLOCK=infinity` | the service locks all of its memory |
-| `Environment=MALLOC_ARENA_MAX=` | the most malloc arenas glibc makes for the service: one for the event loop and one for each job thread, so four for pamird, two for the relay, and one for the registry |
+| `Environment=MALLOC_ARENA_MAX=` | the most malloc arenas glibc makes for the service: one for the event loop and one for each job thread, so four for [pamird](pamird.md#job-threads), two for the relay, and one for the registry |
 
 ### Environment variables
 
@@ -214,6 +202,19 @@ has a socket buffer of its own, about 208 KiB by default, so only the service's 
 it. The journal's socket is one queue of datagrams for the whole host, 512 on a typical host, so
 another program that floods the journal would fill it, and Pamir's log lines would be dropped.
 
+### Repeated warnings
+
+A faulty or hostile relay could fill pamird's log by causing the same warning over and over. So a
+warning that the relay can cause is logged at most once a minute. The code that logs it asks a
+`LogLimit` first, and adds the number of times it was held back since the last one, as `held`.
+
+The libraries that carry a connection log warnings of their own, such as `h2` for an HTTP/2 frame it
+did not expect. `StandardError` applies the same limit to every line at `info` or above from a crate
+that is not Pamir's, and writes the number held back as a line of its own.
+
+journald also limits each service, by default to 10,000 lines in 30 seconds. Past that it drops
+every line of the service, including those that explain the problem.
+
 ## Watching a directory
 
 `Watch` is one inotify instance, on the loop. `Watch::add` watches a directory, and `Watch::next`
@@ -221,30 +222,40 @@ waits for what to look at:
 
 | `Look` | When | The service |
 |---|---|---|
-| `All` | the directory was just added, or the kernel's queue overflowed | reads every file of the directory |
-| `Name` | a file was moved into place, moved away, or removed, or, where `Also::Written` was asked for, written in place | opens that one file, which is there or is gone |
+| `All` | the directory was just added, or the kernel's queue overflowed | looks at everything in the directory |
+| `Name` | a file was moved into place, moved away, or removed, or, where `Also::Written` was asked for, written in place | looks at that one file, which is there or is gone |
 | `Gone` | the directory itself was removed, moved away, or unmounted, and is watched no more | decides what to do now that the directory is gone |
 
-`Directory` opens its directory again for each call, and holds no descriptor between calls. The
-kernel reports a directory gone only once it is freed, and a descriptor held open would keep it, so
-a service that held one would never learn that its directory went.
+The kernel reports a directory gone only once nothing holds it open. A `Watch` holds no descriptor
+of the directory, so it always learns when the directory goes.
 
-`Directory::read` reads a file whole. It refuses a name that leads outside the directory or through
-a symbolic link, so a writer of the directory cannot point it at another file, and it opens without
-waiting, so a FIFO in place of a file cannot hang it:
+## Sockets
 
-| The name is | `read` gives |
+pamird tells the relay and the registry what to do over a connection to each. The relay and the
+registry connect to a socket of pamird's, and pamird then makes calls on that connection
+([Relay API](relay-api.md)). The `socket` module holds the functions for both ends.
+
+pamird uses these:
+
+| Function | Does |
 |---|---|
-| a regular file of at most the limit the caller gives | its contents |
-| not there | `None` |
-| a symbolic link | `ReadError::Link` |
-| a FIFO, a socket, or anything else not a regular file | `ReadError::NotRegular` |
-| a file past the limit | `ReadError::TooLarge` |
+| `bind` | makes a socket with a given mode and group |
+| `accept` | waits for the next connection to a socket |
+| `hold_one` | keeps the latest connection to a socket, and closes the one before it |
 
-`Directory::replace` writes a file under its name with `.new` after it, sets its mode to the one the
-caller gives (overriding the umask), and renames it over the file it replaces, so a reader never
-finds half of one. It first removes anything a crashed writer left at the `.new` name, so it never
-opens a FIFO or a link there.
+`bind` makes the socket under its name with `.new` after it, and then renames it into place. A
+service therefore never finds the socket with the wrong mode, and the rename tells a service that is
+waiting that pamird has started.
+
+`Dialer` is for the relay and the registry, which do not use it yet. It connects:
+
+- when the service starts
+- when pamird's socket is renamed into place
+- as soon as the connection ends
+
+If the new connection ends too, `Dialer` waits one second, and doubles the wait each time, up to a
+minute. If there is no pamird to connect to, it waits for the socket to be renamed into place, and
+does not poll.
 
 ## Testing
 

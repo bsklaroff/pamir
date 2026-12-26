@@ -1,9 +1,9 @@
 # The relay reads a header from every pod, none of them trusted, so it is
 # a user of its own with one capability. The capability exempts it from the
 # kernel's allowance of pipes for a user. It starts after pamird, since
-# pamird makes its directories under /run/pamir at each start. It wants
-# pamird without requiring it, so a restart of pamird leaves the relay's
-# connections alone.
+# pamird makes /run/pamir at each start, and binds there the socket that the
+# relay dials to be told what to carry. It wants pamird without requiring
+# it, so a restart of pamird leaves the relay's connections alone.
 [Unit]
 Description=Pamir relay
 Wants=pamird.service

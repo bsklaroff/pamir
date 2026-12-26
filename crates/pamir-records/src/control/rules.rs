@@ -10,7 +10,7 @@ use std::{
 };
 
 use pamir_identifiers::{ContainerName, HostPath};
-use pamir_state_files::relay::{ConnectionLimits, OutputLimits};
+use pamir_relay_api::{ConnectionLimits, OutputLimits};
 use prost_types::{Duration, Timestamp};
 
 use super::{
@@ -141,12 +141,12 @@ pub fn check_unset_by_caller(spec: &PodSpec) -> Result<(), SpecRefusal> {
 }
 
 /// Holds a spec, as its caller sent it, to the rules every spec keeps and, for
-/// a tenant pod, to its namespace's limits. The relay's pod file refuses the
-/// rest: two containers of one name, and the listeners and upstreams, their
-/// names, and where each leads. The control role builds that file of a spec
-/// it accepts, since the file is the one definition of what the relay can
-/// carry. A container's name is parsed here too, since the file leaves out a
-/// container of netshim's name.
+/// a tenant pod, to its namespace's limits. What the relay is told of the pod
+/// refuses the rest: two containers of one name, and the listeners and
+/// upstreams, their names, and where each leads. The control role makes that of
+/// a spec it accepts, since it is the one definition of what the relay can
+/// carry. A container's name is parsed here too, since the relay is not told of
+/// a container of netshim's name.
 pub fn check_spec(
     spec: &PodSpec,
     manager: Manager,

@@ -44,18 +44,18 @@ async fn push(
     Ok(digest)
 }
 
-/// An image pushed and then unpacked, as the registry and the engine do the
+/// An image pushed and then unpacked, as the registry and the pod runner do the
 /// two between them, and the records containerd's collector then keeps.
 ///
 /// The registry writes the blobs under an upload lease, and the manifest with
 /// the labels that name its blobs. It makes the record, and gives the lease
-/// up. The engine unpacks under a lease made for the unpack:
-/// each layer prepared, applied, and committed under its chain's key, and the
-/// config labeled with the top one. With the lease deleted, the record
-/// keeps everything through those labels. A second unpack of the same image
-/// finds a layer committed already, and its lease then holds that layer too.
-/// It is cut short with a layer half made, and deleting its lease gives that
-/// layer to the collector. Removing the record gives the collector the rest.
+/// up. The pod runner unpacks under a lease made for the unpack: each layer
+/// prepared, applied, and committed under its chain's key, and the config
+/// labeled with the top one. With the lease deleted, the record keeps
+/// everything through those labels. A second unpack of the same image finds a
+/// layer committed already, and its lease then holds that layer too. It is cut
+/// short with a layer half made, and deleting its lease gives that layer to the
+/// collector. Removing the record gives the collector the rest.
 #[tokio::test]
 async fn an_image_is_unpacked_under_a_lease_of_its_own() -> Outcome {
     let rig = Rig::start().await?;
@@ -119,7 +119,7 @@ async fn an_image_is_unpacked_under_a_lease_of_its_own() -> Outcome {
         })
         .await?;
 
-    // The engine's half: the unpack.
+    // The pod runner's half: the unpack.
     let lease: LeaseId = "pamir-unpack-1".parse()?;
     calls
         .leases()
@@ -170,7 +170,7 @@ async fn an_image_is_unpacked_under_a_lease_of_its_own() -> Outcome {
             .into_inner()
             .applied
             .unwrap_or_default();
-        // The engine checks the bytes containerd wrote out against the
+        // The pod runner checks the bytes containerd wrote out against the
         // config, and not the layer's own digest.
         let answered = if applied.digest == diff_id.as_str() {
             "its diff id".to_owned()

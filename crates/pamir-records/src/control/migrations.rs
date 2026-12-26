@@ -21,4 +21,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     // Adds the kinds of Pamir's config, of pods and their specs, and of the
     // statuses a worker reports.
     migration!("20261216222347_config_pods_and_statuses"),
+    // Adds whether the relay has answered for the published ports to a
+    // worker's status.
+    migration!("20261227005149_ports_answered"),
 ];

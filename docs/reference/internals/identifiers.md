@@ -1,8 +1,8 @@
 # Identifiers
 
-The `pamir-identifiers` crate defines a type for each kind of name that comes from users, and a
-type for a path on the host. It also holds the socket names and ports that Pamir reserves
-inside a pod. It has no modules: its types and constants are at its root.
+The `pamir-identifiers` crate defines a type for each kind of name that comes from users, and a type
+for a path on the host. It also holds the names of a run's directories and FIFOs, and the socket
+names and ports that Pamir reserves inside a pod. Its types and constants are at its root.
 
 ## Naming rules
 
@@ -36,6 +36,28 @@ way to write each path, and no path can climb out of a directory it begins with.
 `HostPath::starts_with` tells whether one path is inside another. It compares whole parts, so
 `/srv/shop/data` is inside `/srv/shop`, and `/srv/shopping` is not. It does not follow symbolic
 links. The code that opens a path has to refuse a link that leads elsewhere.
+
+## Names of a run
+
+pamird makes the directories and named pipes (FIFOs) of each run of a pod, and the relay finds them
+by name. Both work out the names with the types here, so the two cannot disagree.
+
+`Run` is one run of a pod, and prints as `<namespace>.<pod>.<run_number>`, from the names of the
+namespace and the pod. pamird takes the number from a counter it keeps for the whole node, so no two
+runs share one.
+
+| Path | Holds |
+|---|---|
+| `/run/pamir/sockets/<run>` | the run's sockets |
+| `/run/pamir/output/<run>/<container>.stdout` and `.stderr` | the FIFOs that receive each container's output and errors, written by containerd's shim and read by the relay; netshim's are named `netshim` |
+| `/var/lib/pamir/logs/<run>` | the log files the relay writes from those FIFOs |
+| `/run/pamir/ns/<namespace>/api.sock` and `registry.sock` | the namespace's management API and registry |
+
+The directories above these are constants in `pamir-service-lifecycle`'s `paths` module.
+
+A unix socket's path holds at most 107 bytes, and with the longest names a run's socket directory
+alone takes 167. So a socket there is bound and reached through the directory's file descriptor, as
+`/proc/self/fd/<descriptor>/<socket>`, and never by its full path.
 
 ## Reserved names and ports
 

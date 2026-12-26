@@ -25,4 +25,4 @@ tracing-subscriber = { workspace = true, features = ["env-filter", "fmt", "std"]
 [dev-dependencies]
 insta.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["test-util"] }
+tokio = { workspace = true, features = ["io-util", "test-util"] }

@@ -1,9 +1,12 @@
 # The registry needs root's name to open containerd's socket and none of
 # root's powers, so it is root with an empty bounding set and no network.
 # It writes only where it binds each namespace's socket, and can change
-# nothing else that pamird keeps under /run/pamir. It starts after pamird,
-# since pamird makes that directory at each start. It wants pamird without
-# requiring it: a restart of pamird is no reason to end a push.
+# nothing else that pamird keeps under /run/pamir. It dials pamird's socket
+# there all the same, to be told what to serve: connecting to a socket
+# writes nothing to its filesystem, and a socket with a path is in no
+# network namespace. It starts after pamird, since pamird makes that
+# directory at each start. It wants pamird without requiring it: a restart
+# of pamird is no reason to end a push.
 [Unit]
 Description=Pamir registry
 Wants=pamird.service

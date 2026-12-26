@@ -1,0 +1,125 @@
+// The registry API, through which pamird tells the registry what it may
+// serve. The registry serves it on a connection that it dials to pamird, and
+// pamird's control role is its only client. pamird sends what the registry
+// should hold, and the registry acts on any difference.
+//
+// No message names a containerd namespace. The registry works that out from a
+// namespace's name, by the rule it shares with pamird, so no message can point
+// it at another program's images.
+syntax = "proto3";
+
+package pamir.registry;
+
+// The service that the registry serves to pamird.
+service RegistryService {
+  // Returns which build the registry is. pamird calls it first, and goes no
+  // further with a registry whose schema of this API differs from its own.
+  rpc GetRegistry(GetRegistryRequest) returns (GetRegistryResponse);
+  // Keeps the registry in step with pamird, on one stream in each direction
+  // that stays open while the two are connected. pamird first sends everything
+  // the registry should hold, ends that with `Complete`, and then sends each
+  // change as it happens. The registry has no status to report, and sends
+  // `Complete` alone.
+  rpc Sync(stream SyncRequest) returns (stream SyncResponse);
+}
+
+// The request for `GetRegistry`.
+message GetRegistryRequest {
+  // The release of pamird that calls.
+  string release = 1;
+  // The SHA-256 hash of the schema of this API that pamird was built with, 32
+  // bytes.
+  bytes schema_hash = 2;
+}
+
+// The response to `GetRegistry`.
+message GetRegistryResponse {
+  // The release that the registry is.
+  string release = 1;
+  // The SHA-256 hash of the schema of this API that the registry was built
+  // with, 32 bytes.
+  bytes schema_hash = 2;
+}
+
+// One message from pamird on `Sync`.
+message SyncRequest {
+  // A thing that the registry should hold, or the removal of one.
+  oneof statement {
+    // The machine's image store.
+    Machine machine = 1;
+    // A namespace whose registry is served. The registry looks again for what
+    // it needs to serve the namespace at each of these, also where nothing in
+    // it changed.
+    Namespace namespace = 2;
+    // The end of pamird's list at a full sync, which always names the machine.
+    // The registry then serves no namespace that the list did not name.
+    Complete complete = 3;
+    // A namespace that the registry should stop serving.
+    NamespaceRemoved namespace_removed = 4;
+  }
+}
+
+// The end of what one side sends at a full sync. Each side sends it once on
+// `Sync`, after it has sent everything it holds.
+message Complete {}
+
+// The machine's image store.
+message Machine {
+  // The free space that the image store keeps in reserve, in bytes. The
+  // registry refuses a push while less is free. It is always set.
+  optional uint64 reserve_bytes = 1;
+  // The directory in which containerd keeps its content.
+  string content_directory = 2;
+  // The directory in which containerd keeps its snapshots.
+  string snapshots_directory = 3;
+}
+
+// A namespace's registry.
+message Namespace {
+  // The namespace's name.
+  string namespace = 1;
+  // The public keys that verify the namespace's tokens. If there is none, no
+  // token opens the registry. No two have the same id.
+  repeated Key keys = 2;
+  // The limits on what the registry stores. It is always set.
+  Limits limits = 3;
+  // The namespace's id. If a namespace is removed and another is made with its
+  // name, the new one has another id. The registry then stops serving the old
+  // one before it serves the new one. The namespace's socket directory may be a
+  // new one, or may still hold the old one's socket.
+  string id = 4;
+}
+
+// A public key that verifies tokens.
+message Key {
+  // The id by which a token names the key that signed it.
+  string id = 1;
+  // The public key.
+  string public_key = 2;
+}
+
+// The limits on what a namespace's registry stores. A limit that is unset does
+// not limit anything.
+message Limits {
+  // The largest single push, in bytes.
+  optional uint64 push_bytes = 1;
+  // The most one repository may hold, in bytes.
+  optional uint64 repository_bytes = 2;
+  // The most all of the namespace's repositories may hold together, in bytes.
+  optional uint64 namespace_bytes = 3;
+}
+
+// A namespace that the registry should stop serving.
+message NamespaceRemoved {
+  // The namespace's name.
+  string namespace = 1;
+}
+
+// One message from the registry on `Sync`.
+message SyncResponse {
+  // What the registry reports.
+  oneof statement {
+    // The end of the registry's side of a full sync.
+    Complete complete = 1;
+  }
+}

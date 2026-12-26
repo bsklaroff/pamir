@@ -5,13 +5,9 @@
 use std::{
     error::Error,
     fmt::Write,
-    fs::metadata,
     io,
     net::{TcpListener, TcpStream, UdpSocket},
-    os::{
-        fd::AsFd,
-        unix::{fs::MetadataExt, net::UnixStream},
-    },
+    os::{fd::AsFd, unix::net::UnixStream},
     path::PathBuf,
     thread,
     time::Duration,
@@ -21,9 +17,11 @@ use insta::assert_snapshot;
 use pamir_netwall::{
     NetwallTable, Range, Side, bind_resolver, in_namespace, make_or_find, receive_sockets,
 };
+use pamir_relay_api::SCHEMA_HASH;
+use pamir_service_lifecycle::socket::bind;
 use pamir_worker::{
     nft::{Nft, Outcome},
-    resolver::{bind_listener, serve},
+    resolver::serve,
 };
 use rustix::mount::{UnmountFlags, unmount};
 use tempfile::{tempdir, tempdir_in};
@@ -115,12 +113,12 @@ async fn hands_over_the_resolvers_sockets() -> Result<(), Box<dyn Error>> {
     // directory's path leaves.
     let sockets = tempdir()?;
     let path = sockets.path().join("resolver.sock");
-    let listener = bind_listener(&path, metadata(sockets.path())?.gid())?;
+    let listener = bind(&path, 0o660, None)?;
     let (answer, answered) = oneshot::channel();
     thread::Builder::new().spawn(move || {
         let ask = || -> Result<String, Box<dyn Error>> {
             let connection = UnixStream::connect(&path)?;
-            let (version, sockets) = receive_sockets(connection.as_fd())?;
+            let sockets = receive_sockets(connection.as_fd(), &SCHEMA_HASH)?;
             let listening = TcpListener::from(sockets.listening);
             let datagram = UdpSocket::from(sockets.datagram);
             in_namespace(querying.as_fd(), || -> io::Result<()> {
@@ -132,7 +130,7 @@ async fn hands_over_the_resolvers_sockets() -> Result<(), Box<dyn Error>> {
             let mut buffer = [0; 16];
             let (read, _) = datagram.recv_from(&mut buffer)?;
             Ok(format!(
-                "version {version}; over TCP from {}; over UDP: {:?}",
+                "over TCP from {}; over UDP: {:?}",
                 from.ip(),
                 String::from_utf8_lossy(&buffer[..read])
             ))
@@ -150,7 +148,7 @@ async fn hands_over_the_resolvers_sockets() -> Result<(), Box<dyn Error>> {
     assert_snapshot!(
         format!("{received}\nlogged: {:?}", logged.text()?),
         @r#"
-    version 1; over TCP from 10.250.0.1; over UDP: "query"
+    over TCP from 10.250.0.1; over UDP: "query"
     logged: ""
     "#
     );

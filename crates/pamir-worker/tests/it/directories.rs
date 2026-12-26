@@ -9,137 +9,87 @@ use insta::assert_snapshot;
 use pamir_worker::directories::{Found, Ids, changes, ids, make_directories};
 use tempfile::tempdir;
 
-/// The relay's numbers come from `/etc/passwd` and `/etc/group`, and a
-/// machine without the relay's user is refused with the reason. Each
-/// directory gets the changes it needs: a missing one is made, owned, and
-/// given its mode, a wrong owner or mode is corrected, and a path that holds
-/// a file is refused, since pamird removes no file.
+/// The relay's group comes from `/etc/group`, and a machine without it is
+/// refused with the reason. Each directory gets the changes it needs: a missing
+/// one is made, owned, and given its mode, a wrong owner or mode is corrected,
+/// and a path that holds a file is refused, since pamird removes no file.
 #[test]
 fn decides_the_changes_to_each_directory() -> Result<(), Box<dyn Error>> {
     let mut decided = String::new();
-    let passwd = "root:x:0:0:root:/root:/bin/sh\npamir-relay:x:998:997::/:/usr/sbin/nologin\n";
-    let group = "root:x:0:\npamir-relay:x:997:\n";
-    let relay = ids(passwd, group)?;
-    writeln!(decided, "{relay:?}")?;
+    let owners = ids("root:x:0:\npamir-relay:x:997:\n")?;
+    writeln!(decided, "{owners:?}")?;
     writeln!(
         decided,
-        "no user: {:?}",
-        ids("root:x:0:0::/:/bin/sh\n", group)
+        "no group: {}",
+        ids("root:x:0:\n").map_or_else(|error| error.to_string(), |ids| format!("{ids:?}"))
     )?;
     let right = |user, group, mode| Found::Directory { user, group, mode };
     for (case, found) in [
-        ("a new boot", [Found::Missing; 5]),
-        (
-            "as they should be",
-            [
-                right(0, 0, 0o40755),
-                right(0, 0, 0o40755),
-                right(0, 997, 0o40750),
-                right(0, 0, 0o40700),
-                right(998, 997, 0o40750),
-            ],
-        ),
+        ("a new boot", [Found::Missing; 2]),
+        ("as they should be", [right(0, 0, 0o40755); 2]),
         (
             "a wrong owner and a wrong mode",
-            [
-                right(0, 0, 0o40755),
-                right(0, 0, 0o40755),
-                right(0, 0, 0o40750),
-                right(0, 0, 0o40755),
-                right(998, 997, 0o40750),
-            ],
+            [right(0, 997, 0o40755), right(0, 0, 0o40700)],
         ),
         (
             "a file where a directory goes",
-            [
-                right(0, 0, 0o40755),
-                Found::Other,
-                Found::Missing,
-                Found::Missing,
-                Found::Missing,
-            ],
+            [right(0, 0, 0o40755), Found::Other],
         ),
     ] {
-        writeln!(decided, "{case}: {:?}", changes(&found, relay))?;
+        writeln!(decided, "{case}: {:?}", changes(&found, owners))?;
     }
     assert_snapshot!(decided, @r#"
-    Ids { root_user: 0, root_group: 0, relay_user: 998, relay_group: 997 }
-    no user: Err(NoUser("user"))
-    a new boot: Ok([Make("/run/pamir"), Own("/run/pamir", 0, 0), Mode("/run/pamir", 493), Make("/run/pamir/ns"), Own("/run/pamir/ns", 0, 0), Mode("/run/pamir/ns", 493), Make("/run/pamir/relay"), Own("/run/pamir/relay", 0, 997), Mode("/run/pamir/relay", 488), Make("/run/pamir/registry"), Own("/run/pamir/registry", 0, 0), Mode("/run/pamir/registry", 448), Make("/run/pamir/relay-status"), Own("/run/pamir/relay-status", 998, 997), Mode("/run/pamir/relay-status", 488)])
+    Ids { root_user: 0, root_group: 0, relay_group: 997 }
+    no group: the group `pamir-relay` is missing: `pamir install` makes it
+    a new boot: Ok([Make("/run/pamir"), Own("/run/pamir", 0, 0), Mode("/run/pamir", 493), Make("/run/pamir/ns"), Own("/run/pamir/ns", 0, 0), Mode("/run/pamir/ns", 493)])
     as they should be: Ok([])
-    a wrong owner and a wrong mode: Ok([Own("/run/pamir/relay", 0, 997), Mode("/run/pamir/registry", 448)])
-    a file where a directory goes: Err(Directory(NotDirectory("/run/pamir/ns")))
+    a wrong owner and a wrong mode: Ok([Own("/run/pamir", 0, 0), Mode("/run/pamir/ns", 493)])
+    a file where a directory goes: Err(NotDirectory("/run/pamir/ns"))
     "#);
     Ok(())
 }
 
-/// The directories made under a temporary root that holds `run`, as a
-/// machine does, each with its mode whatever the umask. A second run puts
-/// back a mode that was changed, and keeps a directory's file. A link where
-/// a directory goes is refused and not followed, so the directory it names
-/// keeps its mode.
+/// The directories made under a temporary root that the test owns, with its
+/// own numbers for the owners. A second making keeps what is in them, and
+/// corrects a mode. A link where a directory goes is refused, and nothing is
+/// done to the directory it names.
 #[test]
-fn makes_the_directories_under_a_root() -> Result<(), Box<dyn Error>> {
+fn makes_and_corrects_the_directories() -> Result<(), Box<dyn Error>> {
     let root = tempdir()?;
-    fs::create_dir(root.path().join("run"))?;
-    let metadata = fs::metadata(root.path())?;
+    let run = root.path().join("run");
+    fs::create_dir(&run)?;
+    let own = fs::metadata(&run)?;
     let ids = Ids {
-        root_user: metadata.uid(),
-        root_group: metadata.gid(),
-        relay_user: metadata.uid(),
-        relay_group: metadata.gid(),
+        root_user: own.uid(),
+        root_group: own.gid(),
+        relay_group: own.gid(),
     };
     make_directories(root.path(), ids)?;
-    fs::write(root.path().join("run/pamir/relay/machine.json"), "{}")?;
-    fs::set_permissions(
-        root.path().join("run/pamir/registry"),
-        fs::Permissions::from_mode(0o755),
-    )?;
+    let namespaces = run.join("pamir/ns");
+    fs::write(namespaces.join("kept"), "kept")?;
+    fs::set_permissions(&namespaces, fs::Permissions::from_mode(0o700))?;
     make_directories(root.path(), ids)?;
     let mut made = String::new();
-    for path in [
-        "run/pamir",
-        "run/pamir/ns",
-        "run/pamir/relay",
-        "run/pamir/registry",
-        "run/pamir/relay-status",
-    ] {
+    for path in ["run/pamir", "run/pamir/ns"] {
         let mode = fs::metadata(root.path().join(path))?.permissions().mode() & 0o7777;
         writeln!(made, "{mode:o} {path}")?;
     }
-    writeln!(
-        made,
-        "kept: {}",
-        fs::read_to_string(root.path().join("run/pamir/relay/machine.json"))?
-    )?;
+    writeln!(made, "{}", fs::read_to_string(namespaces.join("kept"))?)?;
     let linked = tempdir()?;
+    let elsewhere = linked.path().join("elsewhere");
     fs::create_dir_all(linked.path().join("run/pamir"))?;
-    fs::create_dir(linked.path().join("elsewhere"))?;
-    fs::set_permissions(
-        linked.path().join("elsewhere"),
-        fs::Permissions::from_mode(0o777),
-    )?;
-    symlink(
-        linked.path().join("elsewhere"),
-        linked.path().join("run/pamir/registry"),
-    )?;
-    let refused = match make_directories(linked.path(), ids) {
-        Ok(()) => "made".to_owned(),
-        Err(error) => error.to_string(),
-    };
-    let mode = fs::metadata(linked.path().join("elsewhere"))?
-        .permissions()
-        .mode()
-        & 0o7777;
+    fs::create_dir(&elsewhere)?;
+    fs::set_permissions(&elsewhere, fs::Permissions::from_mode(0o777))?;
+    symlink(&elsewhere, linked.path().join("run/pamir/ns"))?;
+    let refused = make_directories(linked.path(), ids)
+        .map_or_else(|error| error.to_string(), |()| "made".to_owned());
+    let mode = fs::metadata(&elsewhere)?.permissions().mode() & 0o7777;
     writeln!(made, "a link: {refused}, the directory it names {mode:o}")?;
     assert_snapshot!(made, @"
     755 run/pamir
     755 run/pamir/ns
-    750 run/pamir/relay
-    700 run/pamir/registry
-    750 run/pamir/relay-status
-    kept: {}
-    a link: /run/pamir/registry is not a directory, and pamird removes no file, the directory it names 777
+    kept
+    a link: /run/pamir/ns is not a directory, and pamird removes no file, the directory it names 777
     ");
     Ok(())
 }

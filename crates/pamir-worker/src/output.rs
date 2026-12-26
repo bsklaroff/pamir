@@ -2,8 +2,7 @@
 
 use std::{collections::BTreeSet, fs, io, path::Path, str::FromStr};
 
-use pamir_identifiers::{Namespace, PodName};
-use pamir_state_files::{Run, RunNumber};
+use pamir_identifiers::{Namespace, PodName, Run, RunNumber};
 use tracing::{info, warn};
 
 /// The run numbered `number` of a pod, as its directories are named, where the
@@ -18,8 +17,7 @@ pub fn named(namespace: &str, pod: &str, number: RunNumber) -> Option<Run> {
 
 /// Removes the directory of a run's output, and everything in it. The relay
 /// writes the directory, and pamird trusts no name in it, so a link in it is
-/// removed and not followed. A directory that is not there
-/// counts as removed.
+/// removed and not followed. A directory that is not there counts as removed.
 pub fn remove_output(directory: &Path) -> io::Result<()> {
     match fs::remove_dir_all(directory) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),

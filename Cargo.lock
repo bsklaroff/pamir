@@ -793,10 +793,10 @@ dependencies = [
  "clap",
  "insta",
  "insta-cmd",
+ "pamir-identifiers",
  "pamir-netwall",
  "pamir-registry",
  "pamir-relay",
- "pamir-state-files",
  "pamird",
  "rustix",
  "tempfile",
@@ -866,10 +866,11 @@ version = "0.0.0"
 dependencies = [
  "insta",
  "pamir-database",
+ "pamir-grpc-transport",
  "pamir-identifiers",
  "pamir-records",
+ "pamir-registry-api",
  "pamir-service-lifecycle",
- "pamir-state-files",
  "pamir-worker-api",
  "prost-types",
  "rustix",
@@ -909,6 +910,22 @@ dependencies = [
  "protox",
  "tempfile",
  "time",
+]
+
+[[package]]
+name = "pamir-grpc-transport"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "hyper",
+ "hyper-util",
+ "insta",
+ "pamir-service-lifecycle",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tower-service",
+ "tracing",
 ]
 
 [[package]]
@@ -975,8 +992,9 @@ dependencies = [
  "pamir-database",
  "pamir-identifiers",
  "pamir-netwall",
+ "pamir-registry-api",
+ "pamir-relay-api",
  "pamir-service-lifecycle",
- "pamir-state-files",
  "prost",
  "prost-build",
  "prost-types",
@@ -995,11 +1013,51 @@ dependencies = [
 ]
 
 [[package]]
+name = "pamir-registry-api"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "hyper",
+ "insta",
+ "pamir-grpc-transport",
+ "pamir-identifiers",
+ "prost",
+ "protox",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
+]
+
+[[package]]
 name = "pamir-relay"
 version = "0.0.0"
 dependencies = [
  "pamir-service-lifecycle",
  "tracing",
+]
+
+[[package]]
+name = "pamir-relay-api"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "hyper",
+ "insta",
+ "pamir-grpc-transport",
+ "pamir-identifiers",
+ "prost",
+ "protox",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
 ]
 
 [[package]]
@@ -1012,17 +1070,6 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
-]
-
-[[package]]
-name = "pamir-state-files"
-version = "0.0.0"
-dependencies = [
- "insta",
- "pamir-identifiers",
- "serde",
- "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -1041,11 +1088,12 @@ version = "0.0.0"
 dependencies = [
  "insta",
  "pamir-database",
+ "pamir-grpc-transport",
  "pamir-identifiers",
  "pamir-netwall",
  "pamir-records",
+ "pamir-relay-api",
  "pamir-service-lifecycle",
- "pamir-state-files",
  "pamir-worker-api",
  "prost-types",
  "rustix",
@@ -1063,20 +1111,22 @@ version = "0.0.0"
 dependencies = [
  "http",
  "hyper",
- "hyper-util",
  "insta",
  "pamir-database",
+ "pamir-grpc-transport",
+ "pamir-identifiers",
  "pamir-records",
- "pamir-state-files",
+ "pamir-registry-api",
+ "pamir-relay-api",
  "prost",
  "prost-types",
  "protox",
+ "sha2",
  "tokio",
  "tokio-stream",
  "tonic",
  "tonic-prost",
  "tonic-prost-build",
- "tower-service",
 ]
 
 [[package]]
@@ -1087,16 +1137,20 @@ dependencies = [
  "insta",
  "pamir-control",
  "pamir-database",
+ "pamir-grpc-transport",
  "pamir-netwall",
  "pamir-records",
+ "pamir-registry-api",
+ "pamir-relay-api",
  "pamir-service-lifecycle",
- "pamir-state-files",
  "pamir-worker",
  "pamir-worker-api",
  "prost-types",
  "rustix",
  "tempfile",
  "tokio",
+ "tokio-stream",
+ "tonic",
  "tracing",
 ]
 

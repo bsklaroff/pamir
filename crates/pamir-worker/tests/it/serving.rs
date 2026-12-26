@@ -1,6 +1,6 @@
 //! The worker role served on the in-memory pipe, with the test as the
 //! control role: it sends what the worker should hold, reads what the worker
-//! says, and hands the facts the engine would find.
+//! says, and hands the facts the pod runner would find.
 
 use std::{
     error::Error,
@@ -15,15 +15,14 @@ use insta::assert_snapshot;
 use pamir_database::{Database, Outcome, Settings, TestDisk};
 use pamir_records::{
     shared::schema::{
-        Container, DesiredState, Manager, NamespaceConfig, NetworkMode, Pod, PodSpec,
-        RestartPolicy, UnboundPort,
+        Container, DesiredState, Manager, NamespaceConfig, NetworkMode, Pod, PodSpec, RestartPolicy,
     },
     worker::{Effect, RunStart, Worker, WorkerChange},
 };
 use pamir_service_lifecycle::{Clock, TestThreads};
 use pamir_worker::role::{Facts, WorkerRole};
 use pamir_worker_api::{
-    client,
+    SCHEMA_HASH, client,
     schema::{
         Complete, DesiredPod, GetWorkerRequest, ListPodRunsRequest, PodRemoved, SyncRequest,
         SyncResponse, list_pod_runs_response, sync_request, sync_response,
@@ -121,7 +120,7 @@ async fn next(stream: &mut Streaming<SyncResponse>) -> Result<String, Box<dyn Er
     })
 }
 
-/// The steps the engine was handed since it last looked.
+/// The steps the pod runner was handed since it last looked.
 fn steps(queue: &mut mpsc::UnboundedReceiver<Effect>) -> String {
     let mut taken = Vec::new();
     while let Ok(step) = queue.try_recv() {
@@ -133,7 +132,7 @@ fn steps(queue: &mut mpsc::UnboundedReceiver<Effect>) -> String {
 /// Waits for `future` without letting the runtime idle, since an idle runtime
 /// moves tokio's paused clock to its next timer, such as a retention sweep's
 /// or the store's watch on stalls.
-async fn without_idling<T>(future: impl Future<Output = T>) -> T {
+pub(crate) async fn without_idling<T>(future: impl Future<Output = T>) -> T {
     let mut future = pin!(future);
     loop {
         select! {
@@ -147,11 +146,10 @@ async fn without_idling<T>(future: impl Future<Output = T>) -> T {
 /// The worker kept in step over two sync streams: the list that opens the
 /// first, a pod asked for and reported once stored, the same statement twice
 /// making one run, a new generation with a new spec making a new run once the
-/// engine ends the last, an older statement changing nothing, a stop, a
+/// pod runner ends the last, an older statement changing nothing, a stop, a
 /// removal reported gone, a pod the worker refuses, which stops nothing after
-/// it, and at the second
-/// stream's mark a pod the control role no longer names removed. The kept
-/// runs are read back with the spec each ran from.
+/// it, and at the second stream's mark a pod the control role no longer names
+/// removed. The kept runs are read back with the spec each ran from.
 #[tokio::test(flavor = "current_thread")]
 async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
     let directory = tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
@@ -176,7 +174,7 @@ async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
     )?;
     let (control_end, worker_end) = duplex(64 * 1024);
     spawn(serve(worker_end, role.clone()));
-    let mut worker = client(control_end).await?;
+    let mut worker = client(pamir_grpc_transport::client(control_end).await?);
     let mut seen = String::new();
     let facts = worker
         .get_worker(GetWorkerRequest::default())
@@ -184,8 +182,10 @@ async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
         .into_inner();
     writeln!(
         seen,
-        "worker {} at revision {}, records version {}",
-        facts.release, facts.revision, facts.records_version
+        "worker {}, of the same schema {}, records version {}",
+        facts.release,
+        facts.schema_hash == SCHEMA_HASH,
+        facts.records_version
     )?;
 
     let (requests, outgoing) = mpsc::channel(16);
@@ -213,7 +213,7 @@ async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
         "the list, naming the namespace: {}",
         next(&mut stream).await?
     )?;
-    writeln!(seen, "  engine: {}", steps(&mut queue))?;
+    writeln!(seen, "  pod runner: {}", steps(&mut queue))?;
     for (label, request) in [
         (
             "a pod",
@@ -230,7 +230,7 @@ async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
     ] {
         requests.send(request).await?;
         writeln!(seen, "{label}: {}", next(&mut stream).await?)?;
-        writeln!(seen, "  engine: {}", steps(&mut queue))?;
+        writeln!(seen, "  pod runner: {}", steps(&mut queue))?;
     }
     for change in [
         WorkerChange::EndRun {
@@ -248,8 +248,8 @@ async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
         },
     ] {
         role.hand(change).await;
-        writeln!(seen, "the engine's fact: {}", next(&mut stream).await?)?;
-        writeln!(seen, "  engine: {}", steps(&mut queue))?;
+        writeln!(seen, "the pod runner's fact: {}", next(&mut stream).await?)?;
+        writeln!(seen, "  pod runner: {}", steps(&mut queue))?;
     }
     // Nothing is said of a pod that is refused, so what is read next is of the
     // statement after it.
@@ -287,7 +287,7 @@ async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
     ] {
         requests.send(request).await?;
         writeln!(seen, "{label}: {}", next(&mut stream).await?)?;
-        writeln!(seen, "  engine: {}", steps(&mut queue))?;
+        writeln!(seen, "  pod runner: {}", steps(&mut queue))?;
     }
     let mut runs = worker
         .list_pod_runs(ListPodRunsRequest {
@@ -327,7 +327,7 @@ async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
         },
     ] {
         role.hand(change).await;
-        writeln!(seen, "the engine's fact: {}", next(&mut stream).await?)?;
+        writeln!(seen, "the pod runner's fact: {}", next(&mut stream).await?)?;
     }
     drop(requests);
     writeln!(seen, "the first stream: {}", next(&mut stream).await?)?;
@@ -358,38 +358,38 @@ async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
             break;
         }
     }
-    writeln!(seen, "  engine: {}", taken.join(", "))?;
+    writeln!(seen, "  pod runner: {}", taken.join(", "))?;
     assert_snapshot!(seen, @r#"
-    worker test at revision 1, records version 2
+    worker test, of the same schema true, records version 2
     first sync stream:
       worker at generation 0
       complete
     the list, naming the namespace: namespace shop at generation 1, problems []
-      engine: NamespaceConfigChanged { namespace: "shop" }
+      pod runner: NamespaceConfigChanged { namespace: "shop" }
     a pod: pod id-1 at generation 1 Running, run Some((1, 1, Starting, ""))
-      engine: StartRun { run: 1 }
+      pod runner: StartRun { run: 1 }
     the same again: pod id-1 at generation 1 Running, run Some((1, 1, Starting, ""))
-      engine: 
+      pod runner: 
     a new generation with a new spec: pod id-1 at generation 2 Running, run Some((1, 1, Starting, ""))
-      engine: StopRun { run: 1, reason: "replaced" }
-    the engine's fact: pod id-1 at generation 2 Running, run Some((1, 1, Ended, "replaced"))
-      engine: RunDue { pod_id: "id-1" }
-    the engine's fact: pod id-1 at generation 2 Running, run Some((2, 2, Starting, ""))
-      engine: StartRun { run: 2 }
+      pod runner: StopRun { run: 1, reason: "replaced" }
+    the pod runner's fact: pod id-1 at generation 2 Running, run Some((1, 1, Ended, "replaced"))
+      pod runner: RunDue { pod_id: "id-1" }
+    the pod runner's fact: pod id-1 at generation 2 Running, run Some((2, 2, Starting, ""))
+      pod runner: StartRun { run: 2 }
     an older statement, after a pod in a namespace the worker lacks: pod id-1 at generation 2 Running, run Some((2, 2, Starting, ""))
-      engine: 
+      pod runner: 
     a stop: pod id-1 at generation 2 Stopped, run Some((2, 2, Starting, ""))
-      engine: StopRun { run: 2, reason: "stopped" }
+      pod runner: StopRun { run: 2, reason: "stopped" }
     another pod: pod id-2 at generation 1 Running, run Some((3, 1, Starting, ""))
-      engine: StartRun { run: 3 }
+      pod runner: StartRun { run: 3 }
     the first pod removed: pod id-1 at generation 2 Removed, run Some((2, 2, Starting, ""))
-      engine: StopRun { run: 2, reason: "stopped" }, RemovePod { pod_id: "id-1" }
+      pod runner: StopRun { run: 2, reason: "stopped" }, RemovePod { pod_id: "id-1" }
     kept spec spec-1 of image Some("sha256:aa")
     kept run 1 of spec spec-1, Ended
     kept spec spec-2 of image Some("sha256:bb")
     kept run 2 of spec spec-2, Starting
-    the engine's fact: pod id-1 at generation 2 Removed, run Some((2, 2, Ended, "stopped"))
-    the engine's fact: gone id-1
+    the pod runner's fact: pod id-1 at generation 2 Removed, run Some((2, 2, Ended, "stopped"))
+    the pod runner's fact: gone id-1
     the first stream: the stream ended
     second sync stream:
       worker at generation 0
@@ -397,7 +397,7 @@ async fn keeps_a_worker_in_step() -> Result<(), Box<dyn Error>> {
       pod id-2 at generation 1 Running, run Some((3, 1, Starting, ""))
       complete
     the mark, naming no pod: pod id-2 at generation 1 Removed, run Some((3, 1, Starting, ""))
-      engine: NamespaceConfigDropped { namespace: "shop" }, StopRun { run: 3, reason: "stopped" }, RemovePod { pod_id: "id-2" }
+      pod runner: NamespaceConfigDropped { namespace: "shop" }, StopRun { run: 3, reason: "stopped" }, RemovePod { pod_id: "id-2" }
     "#);
     drop(requests);
     drop(stream);
@@ -547,16 +547,15 @@ async fn removes_runs_whose_time_is_up() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// What the engine tells the role beside the records: the relay's reason for
-/// no longer carrying a run, how long the pod waits before the next, and the
-/// published ports the relay could not bind. A status carries what was said of
-/// the pod's latest run alone: once a new run begins, it carries nothing of
-/// the last one's, and it carries a wait only while the pod waits, and not
-/// once it is stopped. What the engine says of an earlier run, or of one
-/// whose pod is gone, is dropped. The new run's change is acted on though its
-/// caller goes away once it is handed.
+/// The pod runner tells the role, beside the records, how long the pod waits
+/// before the next run. A status carries what was said of the pod's latest run
+/// alone: once a new run begins, it carries nothing of the last one's, and it
+/// carries a wait only while the pod waits, and not once it is stopped. What
+/// the pod runner says of an earlier run, or of one whose pod is gone, is
+/// dropped, and what it says again sends nothing. The new run's change is acted
+/// on though its caller goes away once it is handed.
 #[tokio::test(flavor = "current_thread")]
-async fn says_what_the_engine_holds_of_the_latest_run() -> Result<(), Box<dyn Error>> {
+async fn says_what_the_pod_runner_holds_of_the_latest_run() -> Result<(), Box<dyn Error>> {
     let directory = tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
     let threads = TestThreads::default();
     let (database, _) = Database::<Worker>::open(
@@ -595,7 +594,7 @@ async fn says_what_the_engine_holds_of_the_latest_run() -> Result<(), Box<dyn Er
     }
     let (control_end, worker_end) = duplex(64 * 1024);
     spawn(serve(worker_end, role.clone()));
-    let mut worker = client(control_end).await?;
+    let mut worker = client(pamir_grpc_transport::client(control_end).await?);
     let (_requests, outgoing) = mpsc::channel(16);
     let mut stream = worker
         .sync(ReceiverStream::new(outgoing))
@@ -611,19 +610,9 @@ async fn says_what_the_engine_holds_of_the_latest_run() -> Result<(), Box<dyn Er
         match statement {
             Some(sync_response::Statement::PodStatus(status)) => writeln!(
                 seen,
-                "{label}: run {:?}, relay {:?}, waiting until {:?}",
+                "{label}: run {:?}, waiting until {:?}",
                 status.run.map(|run| (run.number, run.state())),
-                status.relay_failure,
                 status.waiting_until.map(|until| until.seconds)
-            )?,
-            Some(sync_response::Statement::WorkerStatus(status)) => writeln!(
-                seen,
-                "{label}: unbound, with messages of these lengths: {:?}",
-                status
-                    .unbound_ports
-                    .iter()
-                    .map(|port| (port.port, port.message.len()))
-                    .collect::<Vec<_>>()
             )?,
             other => writeln!(seen, "{label}: {other:?}")?,
         }
@@ -633,9 +622,9 @@ async fn says_what_the_engine_holds_of_the_latest_run() -> Result<(), Box<dyn Er
         seconds: 5,
         nanos: 0,
     };
-    let failure = "the relay stopped carrying the run".to_owned();
-    role.remember(1, Some(until), Some(failure.clone()));
-    said("the relay gave up on run 1").await?;
+    role.set_waiting(1, Some(until));
+    said("a wait said of run 1").await?;
+    role.set_waiting(1, Some(until));
     role.hand(WorkerChange::EndRun {
         run: 1,
         reason: "exited".to_owned(),
@@ -664,42 +653,32 @@ async fn says_what_the_engine_holds_of_the_latest_run() -> Result<(), Box<dyn Er
         }
     }
     said("run 2 began, and its caller left").await?;
-    role.remember(2, None, Some(failure.clone()));
-    said("the relay gave up on run 2").await?;
-    role.remember(1, Some(until), None);
-    role.remember(9, Some(until), Some(failure));
+    role.set_waiting(1, Some(until));
+    role.set_waiting(9, Some(until));
     role.hand(WorkerChange::RunRunning {
         run: 2,
         now: role.now(),
     })
     .await;
     said("run 2 is running, after late words of others").await?;
-    role.set_unbound_ports(vec![UnboundPort {
-        address: "127.0.0.1".to_owned(),
-        port: 5000,
-        message: "x".repeat(5000),
-    }]);
-    said("a port unbound").await?;
-    assert_snapshot!(seen, @r#"
-    the relay gave up on run 1: run Some((1, Starting)), relay "the relay stopped carrying the run", waiting until None
-    run 1 ended: run Some((1, Ended)), relay "the relay stopped carrying the run", waiting until Some(5)
-    the pod stopped: run Some((1, Ended)), relay "the relay stopped carrying the run", waiting until None
-    run 2 began, and its caller left: run Some((2, Starting)), relay "", waiting until None
-    the relay gave up on run 2: run Some((2, Starting)), relay "the relay stopped carrying the run", waiting until None
-    run 2 is running, after late words of others: run Some((2, Running)), relay "the relay stopped carrying the run", waiting until None
-    a port unbound: unbound, with messages of these lengths: [(5000, 4096)]
-    "#);
+    assert_snapshot!(seen, @"
+    a wait said of run 1: run Some((1, Starting)), waiting until None
+    run 1 ended: run Some((1, Ended)), waiting until Some(5)
+    the pod stopped: run Some((1, Ended)), waiting until None
+    run 2 began, and its caller left: run Some((2, Starting)), waiting until None
+    run 2 is running, after late words of others: run Some((2, Running)), waiting until None
+    ");
     drop(role);
     Ok(())
 }
 
-/// The engine is told of each step in the order the store took the changes,
-/// whoever handed them: the engine begins a run between two statements of the
-/// control role, the later of which stops the pod, and it hears of the run's
-/// start before its stop. The loop does nothing else until all three are
+/// The pod runner is told of each step in the order the store took the changes,
+/// whoever handed them: the pod runner begins a run between two statements of
+/// the control role, the later of which stops the pod, and it hears of the
+/// run's start before its stop. The loop does nothing else until all three are
 /// stored, so their answers are all there when it goes on.
 #[tokio::test(flavor = "current_thread")]
-async fn tells_the_engine_in_the_stores_order() -> Result<(), Box<dyn Error>> {
+async fn tells_the_pod_runner_in_the_stores_order() -> Result<(), Box<dyn Error>> {
     let directory = tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
     let threads = TestThreads::default();
     let disk = TestDisk::default();
@@ -746,7 +725,7 @@ async fn tells_the_engine_in_the_stores_order() -> Result<(), Box<dyn Error>> {
     }
     let (control_end, worker_end) = duplex(64 * 1024);
     spawn(serve(worker_end, role.clone()));
-    let mut worker = client(control_end).await?;
+    let mut worker = client(pamir_grpc_transport::client(control_end).await?);
     let (requests, outgoing) = mpsc::channel(16);
     let mut stream = worker
         .sync(ReceiverStream::new(outgoing))
@@ -849,7 +828,7 @@ async fn reads_nothing_from_a_stream_that_was_replaced() -> Result<(), Box<dyn E
     )?;
     let (control_end, worker_end) = duplex(64 * 1024);
     spawn(serve(worker_end, role.clone()));
-    let mut worker = client(control_end).await?;
+    let mut worker = client(pamir_grpc_transport::client(control_end).await?);
     let list = [
         statement(sync_request::Statement::NamespaceConfig(NamespaceConfig {
             namespace: "shop".to_owned(),

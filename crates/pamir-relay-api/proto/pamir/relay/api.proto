@@ -1,0 +1,341 @@
+// The relay API, through which pamird tells the relay what to carry. The
+// relay serves it on a connection that it dials to pamird, and pamird's worker
+// role is its only client. pamird sends what the relay should hold, the relay
+// acts on any difference, and the relay reports the status of what it has.
+//
+// Each message holds what the relay needs and no more. It is not a pod's
+// spec, which may hold the pod's environment, and it names things and no
+// path: the relay works out where a thing is from its names.
+syntax = "proto3";
+
+package pamir.relay;
+
+// The service that the relay serves to pamird.
+service RelayService {
+  // Returns which build the relay is. pamird calls it first, and goes no
+  // further with a relay whose schema of this API differs from its own.
+  rpc GetRelay(GetRelayRequest) returns (GetRelayResponse);
+  // Keeps the relay in step with pamird, on one stream in each direction that
+  // stays open while the two are connected. pamird sends everything the relay
+  // should hold, and the relay sends the status of everything it holds. Each
+  // side first sends everything, ends that with `Complete`, and then sends
+  // each change as it happens.
+  rpc Sync(stream SyncRequest) returns (stream SyncResponse);
+}
+
+// The request for `GetRelay`.
+message GetRelayRequest {
+  // The release of pamird that calls.
+  string release = 1;
+  // The SHA-256 hash of the schema of this API that pamird was built with, 32
+  // bytes.
+  bytes schema_hash = 2;
+}
+
+// The response to `GetRelay`.
+message GetRelayResponse {
+  // The release that the relay is.
+  string release = 1;
+  // The SHA-256 hash of the schema of this API that the relay was built with,
+  // 32 bytes.
+  bytes schema_hash = 2;
+}
+
+// One message from pamird on `Sync`.
+message SyncRequest {
+  // A thing that the relay should hold, or the removal of one.
+  oneof statement {
+    // The host's published ports, and the relay's limits.
+    Machine machine = 1;
+    // A namespace.
+    Namespace namespace = 2;
+    // A pod's current run. The relay takes a run number that it does not hold
+    // under the pod's name as that pod removed and a new one added. It takes
+    // the run it holds, with anything else in it changed, the same way.
+    Pod pod = 3;
+    // The end of pamird's list at a full sync. The relay takes the list as one
+    // change, and then removes every pod and every namespace that the list did
+    // not name.
+    Complete complete = 4;
+    // A namespace that the relay should remove.
+    NamespaceRemoved namespace_removed = 5;
+    // A pod that the relay should remove, since its run ended.
+    PodRemoved pod_removed = 6;
+  }
+}
+
+// The end of what one side sends at a full sync. Each side sends it once on
+// `Sync`, after it has sent everything it holds.
+message Complete {}
+
+// The host's published ports, and the relay's limits. pamird always sends one.
+message Machine {
+  // The generation of the config that this was worked out from, 0 for the
+  // defaults. The relay's answer names it, so that pamird never takes the
+  // answer to one config for the answer to another.
+  uint64 generation = 1;
+  // The host's published ports. No two have the same address and port.
+  repeated PublishedPort published_ports = 2;
+  // The most the relay carries. It is always set.
+  ConnectionLimits connection_limits = 3;
+  // The limits on what a container prints. It is always set.
+  OutputLimits output_limits = 4;
+}
+
+// A port on the host that the relay binds, and where each connection to it
+// leads.
+message PublishedPort {
+  // The IPv4 address on the host.
+  string address = 1;
+  // The port on the host.
+  uint32 port = 2;
+  // The namespace that holds the port's destination.
+  string namespace = 3;
+  // The destination of a connection to the port. It is never a management
+  // API, since a port on the host answers every process there.
+  oneof to {
+    // A listener of a pod in the namespace.
+    PodListener pod_listener = 4;
+    // The namespace's registry.
+    NamespaceRegistry registry = 5;
+  }
+}
+
+// A namespace's registry, as the destination of a published port.
+message NamespaceRegistry {}
+
+// The most the relay carries. Each limit is always set.
+message ConnectionLimits {
+  // The most connections in all.
+  optional uint32 connections = 1;
+  // The most connections of all tenant pods together.
+  optional uint32 tenant_connections = 2;
+  // The most connections to one published port whose address is not a loopback
+  // address.
+  optional uint32 published_port_connections = 3;
+  // The most pipes that may hold bytes at once. Past it, the relay buffers in
+  // its own memory.
+  optional uint32 pipes = 4;
+}
+
+// The limits on what a container prints. Each limit is always set.
+message OutputLimits {
+  // The most bytes a container may print each second. Past it, the container
+  // waits.
+  optional uint64 rate_bytes = 1;
+  // The bytes of a container's output that are kept.
+  optional uint64 size_bytes = 2;
+}
+
+// Who may open a namespace's own sockets, and what holds for its pods.
+message Namespace {
+  // The namespace's name.
+  string namespace = 1;
+  // The pods that may open the namespace's management API. The namespace
+  // `system` has none.
+  repeated Caller api_callers = 2;
+  // The pods that may open the namespace's registry.
+  repeated Caller registry_callers = 3;
+  // The addresses of the DNS resolvers of the namespace's `internet` pods, in
+  // the order to try. If it is empty, the host's resolvers are used.
+  repeated string resolvers = 4;
+  // The most connections that one tenant pod of the namespace may hold open.
+  // It is always set.
+  optional uint32 pod_connection_limit = 5;
+}
+
+// The kinds of pod, by who manages it.
+enum Manager {
+  // No value was given. A reader refuses it.
+  MANAGER_UNSPECIFIED = 0;
+  // An operator pod, made through the admin socket.
+  MANAGER_OPERATOR = 1;
+  // A tenant pod, held to its namespace's limits.
+  MANAGER_TENANT = 2;
+}
+
+// An entry of a list of callers. It admits one pod by its name, or every pod
+// that carries a set of labels. Whoever makes a pod chooses its name and its
+// labels, so an entry also says which kind of pod it admits.
+message Caller {
+  // The kind of pod.
+  Manager manager = 1;
+  // The pods of that kind.
+  oneof who {
+    // The pod with this name.
+    string pod = 2;
+    // Every pod that carries all of these labels.
+    LabelSet labels = 3;
+  }
+}
+
+// A set of labels. It is never empty.
+message LabelSet {
+  // The labels, by key.
+  map<string, string> labels = 1;
+}
+
+// What the relay needs to carry the connections of one run of a pod.
+message Pod {
+  // The pod's namespace.
+  string namespace = 1;
+  // The pod's name.
+  string name = 2;
+  // The number of the run. No two runs on a machine share one, even under a
+  // reused name.
+  uint64 run_number = 3;
+  // The kind of pod.
+  Manager manager = 4;
+  // The pod's labels, by key.
+  map<string, string> labels = 5;
+  // The version of the wire format that the pod's netshim speaks. It is unset
+  // for a pod with no netshim, which has no sockets.
+  optional uint32 netshim_wire_format = 6;
+  // The listener that receives the pod's outbound connections, under
+  // transparent egress.
+  PodListener egress_proxy = 7;
+  // The sockets that the pod serves. No two of these and of the upstreams have
+  // the same name.
+  repeated Listener listeners = 8;
+  // The sockets that the pod opens elsewhere.
+  repeated Upstream upstreams = 9;
+  // The names of the pod's containers, without netshim. The relay reads the
+  // output of each, and of netshim.
+  repeated string containers = 10;
+  // The IPv4 address of an `internet` pod. The relay tells by it which pod
+  // sent a DNS query. It is unset for any other pod.
+  optional string address = 11;
+}
+
+// A listener of one pod, in the namespace of what names it.
+message PodListener {
+  // The pod's name.
+  string pod = 1;
+  // The listener's name.
+  string listener = 2;
+}
+
+// The forms of a listener.
+enum ListenerForm {
+  // No value was given. A reader refuses it.
+  LISTENER_FORM_UNSPECIFIED = 0;
+  // A socket file that the pod's program binds. Each connection to it starts
+  // with a stamp that names the caller.
+  LISTENER_FORM_PATH = 1;
+  // A loopback port that the pod's program listens on. Its connections carry
+  // no stamp.
+  LISTENER_FORM_PORT = 2;
+}
+
+// A socket that a pod serves.
+message Listener {
+  // The listener's name.
+  string name = 1;
+  // Its form.
+  ListenerForm form = 2;
+  // The pods of the namespace that may open it.
+  repeated Caller callers = 3;
+}
+
+// The sockets of a namespace's own.
+enum NamespaceSocket {
+  // No value was given. A reader refuses it.
+  NAMESPACE_SOCKET_UNSPECIFIED = 0;
+  // The namespace's management API.
+  NAMESPACE_SOCKET_API = 1;
+  // The namespace's registry.
+  NAMESPACE_SOCKET_REGISTRY = 2;
+}
+
+// A socket that a pod opens elsewhere.
+message Upstream {
+  // The upstream's name.
+  string name = 1;
+  // The destination of the upstream's connections.
+  oneof to {
+    // One pod's listener.
+    PodListener pod_listener = 2;
+    // The listener of this name in every pod of the namespace that lists this
+    // pod as a caller.
+    string listeners_named = 3;
+    // One of the namespace's own sockets.
+    NamespaceSocket namespace_socket = 4;
+  }
+}
+
+// A namespace that the relay should remove.
+message NamespaceRemoved {
+  // The namespace's name.
+  string namespace = 1;
+}
+
+// A pod that the relay should remove.
+message PodRemoved {
+  // The pod's namespace.
+  string namespace = 1;
+  // The pod's name.
+  string name = 2;
+}
+
+// One message from the relay on `Sync`.
+message SyncResponse {
+  // A status that the relay reports.
+  oneof statement {
+    // The status of a run.
+    RunStatus run_status = 1;
+    // The answer to a `Machine`.
+    MachineStatus machine_status = 2;
+    // The end of the relay's statuses at a full sync. pamird then holds no
+    // status for a run that they did not name.
+    Complete complete = 3;
+  }
+}
+
+// What the relay has done with a run. Each status of a run replaces the one
+// before. A relay that starts reports each run again from `applied`.
+message RunStatus {
+  // The number of the run.
+  uint64 run_number = 1;
+  // The run's state.
+  oneof state {
+    // Everything the pod's message asks for is in place.
+    Applied applied = 2;
+    // The relay also holds a control connection to the pod's netshim.
+    NetshimReady netshim_ready = 3;
+    // The relay could not apply the pod's message, or later stopped carrying
+    // for the run for good.
+    Failed failed = 4;
+  }
+}
+
+// The state of a run for which everything asked for is in place.
+message Applied {}
+
+// The state of a run whose netshim the relay also holds a control connection
+// to. The relay dials it only once the run is applied, so it says that too.
+message NetshimReady {}
+
+// The state of a run that the relay does not carry for.
+message Failed {
+  // The reason, as a sentence of 1 to 1,024 bytes of printable ASCII.
+  string reason = 1;
+}
+
+// The relay's answer to a `Machine`: the published ports it could not bind. A
+// port it does not name is bound.
+message MachineStatus {
+  // The generation of the `Machine` that this answers.
+  uint64 generation = 1;
+  // The ports it could not bind. No two have the same address and port.
+  repeated UnboundPort unbound = 2;
+}
+
+// A published port that the relay could not bind.
+message UnboundPort {
+  // The port's IPv4 address.
+  string address = 1;
+  // The port.
+  uint32 port = 2;
+  // The reason, as a sentence of 1 to 1,024 bytes of printable ASCII.
+  string reason = 3;
+}

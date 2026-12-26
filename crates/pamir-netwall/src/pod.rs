@@ -1,6 +1,6 @@
 //! The netwall's side of an `internet` pod's start and end: its veth, both
 //! of its ends' addresses, the pod's default route, and at its end the
-//! deletion of its address's connection records. The engine owns the rest
+//! deletion of its address's connection records. The pod runner owns the rest
 //! of the pod, and hands over a descriptor of the pod's network namespace.
 
 use std::{

@@ -1,29 +1,31 @@
-//! Integration tests of `pamir-control`: the files it keeps beside its
-//! records, and the control role syncing with a worker that the test fakes from
-//! the service the worker API's schema generates.
+//! Integration tests of `pamir-control`: the directories it keeps beside its
+//! records, and the control role syncing with a worker and a registry that the
+//! test fakes from the services the two APIs' schemas generate.
 
 use std::{
     error::Error,
     fmt::Write as _,
     fs,
-    os::unix::fs::MetadataExt,
+    future::poll_fn,
     os::unix::fs::PermissionsExt,
     path::Path,
     pin::pin,
     sync::{Mutex, PoisonError},
+    task::Poll,
+    thread,
     time::{Duration, UNIX_EPOCH},
 };
 
 use insta::assert_snapshot;
 use pamir_control::{
-    files::{Places, Store, registry_machine_file},
+    directories::Places,
     role::{ControlRole, SyncError},
 };
 use pamir_database::{Database, Outcome, Settings, TestDisk};
 use pamir_records::{
     control::{
         Configuration, Control, ControlChange, ControlEffect, Removal, Start,
-        schema::{Namespace, RegistryKey, RegistryLimits, TenantLimits},
+        schema::{Namespace, TenantLimits},
     },
     shared::{
         PodKey,
@@ -35,7 +37,7 @@ use pamir_records::{
 };
 use pamir_service_lifecycle::{Clock, TestThreads};
 use pamir_worker_api::{
-    REVISION, client,
+    SCHEMA_HASH, client,
     schema::{
         Complete, GetWorkerRequest, GetWorkerResponse, ListPodRunsRequest, ListPodRunsResponse,
         PodGone, SyncRequest, SyncResponse, sync_request, sync_response,
@@ -50,11 +52,13 @@ use tokio::{
     io::duplex,
     select, spawn,
     sync::{mpsc, oneshot},
-    task::yield_now,
-    time::{advance, pause, sleep},
+    task::{unconstrained, yield_now},
+    time::{advance, pause},
 };
 use tokio_stream::wrappers::{ReceiverStream, UnboundedReceiverStream};
 use tonic::{Request, Response, Status, Streaming};
+
+mod registry;
 
 fn namespace(name: &str) -> Namespace {
     Namespace {
@@ -164,8 +168,11 @@ fn line(request: &SyncRequest) -> String {
 /// later, while the stream lasts. Statuses cut short have no `Complete`, and
 /// the stream ends after them.
 struct FakeWorker {
-    /// The revision of the worker API that the fake speaks.
-    revision: u32,
+    /// The hash of the worker API's schema that the fake says it has.
+    schema_hash: [u8; 32],
+    /// Where the fake says containerd keeps its content and its snapshots. The
+    /// control role binds the registry's socket once a worker names both.
+    store: [&'static str; 2],
     statuses: Vec<sync_response::Statement>,
     cut: bool,
     sent: mpsc::UnboundedSender<SyncRequest>,
@@ -183,11 +190,12 @@ impl WorkerService for FakeWorker {
         &self,
         _request: Request<GetWorkerRequest>,
     ) -> Result<Response<GetWorkerResponse>, Status> {
+        let [content, snapshots] = self.store;
         Ok(Response::new(GetWorkerResponse {
             release: "fake".to_owned(),
-            revision: self.revision,
-            content_directory: "/var/lib/containerd/content".to_owned(),
-            snapshots_directory: "/var/lib/containerd/snapshots".to_owned(),
+            schema_hash: self.schema_hash.to_vec(),
+            content_directory: content.to_owned(),
+            snapshots_directory: snapshots.to_owned(),
             ..GetWorkerResponse::default()
         }))
     }
@@ -287,39 +295,30 @@ async fn without_idling<T>(future: impl Future<Output = T>) -> T {
     }
 }
 
-/// The registry's files and the namespaces' socket directories, from the
-/// config: a namespace's keys and limits, the store's reserve with where the
-/// worker says containerd keeps its store, and the directory of a namespace
-/// the config no longer holds removed. A namespace's directory is made with
-/// its mode, or given it where it has another. A config in which a caller set
-/// a namespace's id is refused, and leaves no file.
+/// Waits for `future` without a turn for any other task, for a store's answer,
+/// which comes from another thread.
+async fn holding_the_loop<T>(future: impl Future<Output = T>) -> T {
+    let mut future = pin!(future);
+    unconstrained(poll_fn(move |context| {
+        loop {
+            if let Poll::Ready(output) = future.as_mut().poll(context) {
+                return Poll::Ready(output);
+            }
+            thread::yield_now();
+        }
+    }))
+    .await
+}
+
+/// The namespaces' socket directories, from the config: each is made with its
+/// mode, or given it where it has another, and that of a namespace the config
+/// no longer holds is removed with what is in it. A config in which a caller
+/// set a namespace's id is refused, and leaves no directory. A directory that
+/// cannot be made keeps no other from being made or removed.
 #[tokio::test(flavor = "current_thread")]
-async fn keeps_the_registry_files() -> Result<(), Box<dyn Error>> {
+async fn keeps_the_namespaces_directories() -> Result<(), Box<dyn Error>> {
     let directory = tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
     let mut seen = String::new();
-    let mut shop = namespace("shop");
-    shop.registry_keys = vec![RegistryKey {
-        id: "key-1".to_owned(),
-        public_key: "-----BEGIN PUBLIC KEY-----".to_owned(),
-    }];
-    shop.registry_limits = Some(RegistryLimits {
-        push_bytes: Some(1 << 30),
-        ..RegistryLimits::default()
-    });
-    writeln!(
-        seen,
-        "{}",
-        String::from_utf8(
-            registry_machine_file(
-                5_000_000_000,
-                &Store {
-                    content_directory: "/var/lib/containerd/content".to_owned(),
-                    snapshots_directory: "/var/lib/containerd/snapshots".to_owned(),
-                }
-            )?
-            .write()?
-        )?
-    )?;
     let threads = TestThreads::default();
     let (database, _) = Database::<Control>::open(
         &threads,
@@ -328,16 +327,14 @@ async fn keeps_the_registry_files() -> Result<(), Box<dyn Error>> {
     )
     .await?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(places.namespaces.join("gone"))?;
     fs::create_dir(places.namespaces.join("shop"))?;
     fs::write(places.namespaces.join("gone").join("api.sock"), "")?;
-    fs::write(places.registry.join("namespace.gone.json"), "{}")?;
     let role = ControlRole::new(
         database,
         Clock::new(UNIX_EPOCH),
@@ -345,16 +342,10 @@ async fn keeps_the_registry_files() -> Result<(), Box<dyn Error>> {
         "test".to_owned(),
     );
     role.configure(Configuration {
-        namespaces: vec![shop, namespace("edge")],
+        namespaces: vec![namespace("shop"), namespace("edge")],
         ..Configuration::default()
     })
     .await?;
-    writeln!(
-        seen,
-        "{}",
-        fs::read_to_string(places.registry.join("namespace.shop.json"))?
-    )?;
-    writeln!(seen, "registry: {:?}", listed(&places.registry)?)?;
     writeln!(seen, "namespaces: {:?}", listed(&places.namespaces)?)?;
     for name in ["edge", "shop"] {
         let mode = fs::metadata(places.namespaces.join(name))?
@@ -383,158 +374,31 @@ async fn keeps_the_registry_files() -> Result<(), Box<dyn Error>> {
     .await?;
     writeln!(
         seen,
-        "after edge is removed: registry {:?}",
-        listed(&places.registry)?
-    )?;
-    writeln!(
-        seen,
-        "after edge is removed: namespaces {:?}",
+        "after edge is removed: {:?}",
         listed(&places.namespaces)?
     )?;
+    // A file stands where the first directory goes.
+    fs::write(places.namespaces.join("alpha"), "")?;
+    role.configure(Configuration {
+        namespaces: vec![namespace("alpha"), namespace("web")],
+        removed_namespaces: vec!["shop".to_owned()],
+        ..Configuration::default()
+    })
+    .await?;
+    writeln!(
+        seen,
+        "with a file at `alpha`: {:?}, `web` a directory {}",
+        listed(&places.namespaces)?,
+        places.namespaces.join("web").is_dir()
+    )?;
     assert_snapshot!(seen, @r#"
-    {
-      "version": 1,
-      "reserve_bytes": 5000000000,
-      "content_directory": "/var/lib/containerd/content",
-      "snapshots_directory": "/var/lib/containerd/snapshots"
-    }
-
-    {
-      "version": 1,
-      "namespace": "shop",
-      "keys": [
-        {
-          "id": "key-1",
-          "key": "-----BEGIN PUBLIC KEY-----"
-        }
-      ],
-      "limits": {
-        "push_bytes": 1073741824,
-        "repository_bytes": null,
-        "namespace_bytes": null
-      }
-    }
-
-    registry: ["namespace.edge.json", "namespace.shop.json"]
     namespaces: ["edge", "shop"]
     edge: 2751
     shop: 2751
     an id a caller set: `namespace_config.id` is set by Pamir
-    after edge is removed: registry ["namespace.shop.json"]
-    after edge is removed: namespaces ["shop"]
+    after edge is removed: ["shop"]
+    with a file at `alpha`: ["alpha", "web"], `web` a directory true
     "#);
-    drop(role);
-    threads.finish().await;
-    Ok(())
-}
-
-/// One namespace's registry file that cannot be written stops no other: a
-/// directory stands where `alpha`'s file goes, and `web`'s file is still
-/// written, and the file of `zoo`, which the config no longer holds, still
-/// removed.
-#[tokio::test(flavor = "current_thread")]
-async fn writes_every_registry_file_it_can() -> Result<(), Box<dyn Error>> {
-    let directory = tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
-    let threads = TestThreads::default();
-    let (database, _) = Database::<Control>::open(
-        &threads,
-        "control-db",
-        Settings::new(directory.path().join("store")),
-    )
-    .await?;
-    let places = Places {
-        registry: directory.path().join("registry"),
-        namespaces: directory.path().join("ns"),
-        socket_user: getuid().as_raw(),
-        socket_group: getgid().as_raw(),
-    };
-    fs::create_dir_all(places.registry.join("namespace.alpha.json"))?;
-    fs::create_dir_all(&places.namespaces)?;
-    fs::write(places.registry.join("namespace.zoo.json"), "{}")?;
-    let role = ControlRole::new(
-        database,
-        Clock::new(UNIX_EPOCH),
-        places.clone(),
-        "test".to_owned(),
-    );
-    role.configure(Configuration {
-        namespaces: vec![namespace("alpha"), namespace("web")],
-        ..Configuration::default()
-    })
-    .await?;
-    let mut seen = String::new();
-    writeln!(seen, "registry: {:?}", listed(&places.registry)?)?;
-    writeln!(
-        seen,
-        "alpha's is a directory: {}",
-        places.registry.join("namespace.alpha.json").is_dir()
-    )?;
-    let web = fs::metadata(places.registry.join("namespace.web.json"))?;
-    writeln!(seen, "web's has the mode {:o}", web.mode() & 0o7777)?;
-    assert_snapshot!(seen, @r#"
-    registry: ["namespace.alpha.json", "namespace.web.json"]
-    alpha's is a directory: true
-    web's has the mode 600
-    "#);
-    drop(role);
-    threads.finish().await;
-    Ok(())
-}
-
-/// A write of the control role's files that fails is tried again: a
-/// directory stands where a namespace's registry file goes when the namespace
-/// is made, so its file is not written, and once the directory is gone, the
-/// file is there after the first wait, of a second. A directory in the way
-/// fails the write for root too, where a read-only directory would not.
-#[tokio::test(flavor = "current_thread")]
-async fn writes_its_files_again_after_a_failure() -> Result<(), Box<dyn Error>> {
-    let directory = tempdir_in(env!("CARGO_TARGET_TMPDIR"))?;
-    let threads = TestThreads::default();
-    let (database, _) = Database::<Control>::open(
-        &threads,
-        "control-db",
-        Settings::new(directory.path().join("store")),
-    )
-    .await?;
-    pause();
-    let places = Places {
-        registry: directory.path().join("registry"),
-        namespaces: directory.path().join("ns"),
-        socket_user: getuid().as_raw(),
-        socket_group: getgid().as_raw(),
-    };
-    fs::create_dir_all(&places.registry)?;
-    fs::create_dir_all(&places.namespaces)?;
-    let file = places.registry.join("namespace.shop.json");
-    fs::create_dir_all(&file)?;
-    let role = ControlRole::new(
-        database,
-        Clock::new(UNIX_EPOCH),
-        places.clone(),
-        "test".to_owned(),
-    );
-    let keeping = spawn(role.clone().keep_files());
-    without_idling(role.configure(Configuration {
-        namespaces: vec![namespace("shop")],
-        ..Configuration::default()
-    }))
-    .await?;
-    let mut seen = String::new();
-    writeln!(seen, "a directory in the way, written: {}", file.is_file())?;
-    fs::remove_dir(&file)?;
-    // tokio's paused clock moves from one timer to the next while the test
-    // sleeps, so the files are written again before a wait that ends after
-    // theirs.
-    sleep(Duration::from_millis(990)).await;
-    writeln!(seen, "just before a second, written: {}", file.is_file())?;
-    sleep(Duration::from_millis(20)).await;
-    writeln!(seen, "just after, written: {}", file.is_file())?;
-    assert_snapshot!(seen, @"
-    a directory in the way, written: false
-    just before a second, written: false
-    just after, written: true
-    ");
-    keeping.abort();
     drop(role);
     threads.finish().await;
     Ok(())
@@ -559,12 +423,11 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
     )
     .await?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let role = ControlRole::new(database, Clock::new(UNIX_EPOCH), places, "test".to_owned());
     role.configure(Configuration {
@@ -589,7 +452,8 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
     spawn(serve(
         worker_end,
         FakeWorker {
-            revision: REVISION,
+            schema_hash: SCHEMA_HASH,
+            store: ["", ""],
             statuses: vec![sync_response::Statement::PodStatus(status(
                 "id-1",
                 1,
@@ -602,7 +466,10 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
             reads: Mutex::new(None),
         },
     ));
-    let cut = match role.sync(client(control_end).await?).await {
+    let cut = match role
+        .sync(client(pamir_grpc_transport::client(control_end).await?))
+        .await
+    {
         Ok(()) => "met".to_owned(),
         Err(error) => error.to_string(),
     };
@@ -616,7 +483,8 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
         .collect();
     writeln!(seen, "statuses cut short: {cut}, pods kept: {held:?}")?;
     let fake = FakeWorker {
-        revision: REVISION,
+        schema_hash: SCHEMA_HASH,
+        store: ["", ""],
         statuses: vec![
             sync_response::Statement::PodStatus(status("id-1", 1, PodRunState::Running, None)),
             sync_response::Statement::PodStatus(status("stale", 1, PodRunState::Running, None)),
@@ -632,9 +500,11 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
     let syncing = spawn({
         let role = role.clone();
         async move {
-            let worker = client(control_end)
-                .await
-                .map_err(|error| error.to_string())?;
+            let worker = client(
+                pamir_grpc_transport::client(control_end)
+                    .await
+                    .map_err(|error| error.to_string())?,
+            );
             role.sync(worker).await.map_err(|error| error.to_string())
         }
     });
@@ -684,7 +554,8 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
     .await;
     let (control_end, worker_end) = duplex(64 * 1024);
     let fake = FakeWorker {
-        revision: REVISION,
+        schema_hash: SCHEMA_HASH,
+        store: ["", ""],
         statuses: Vec::new(),
         sent,
         cut: false,
@@ -695,9 +566,11 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
     let syncing = spawn({
         let role = role.clone();
         async move {
-            let worker = client(control_end)
-                .await
-                .map_err(|error| error.to_string())?;
+            let worker = client(
+                pamir_grpc_transport::client(control_end)
+                    .await
+                    .map_err(|error| error.to_string())?,
+            );
             role.sync(worker).await.map_err(|error| error.to_string())
         }
     });
@@ -727,7 +600,8 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
     spawn(serve(
         worker_end,
         FakeWorker {
-            revision: REVISION + 1,
+            schema_hash: [7; 32],
+            store: ["", ""],
             statuses: Vec::new(),
             cut: false,
             sent: mpsc::unbounded_channel().0,
@@ -735,12 +609,15 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
             reads: Mutex::new(None),
         },
     ));
-    let other = match role.sync(client(control_end).await?).await {
-        Err(SyncError::Revision { worker }) => format!("refused, at {worker}"),
+    let other = match role
+        .sync(client(pamir_grpc_transport::client(control_end).await?))
+        .await
+    {
+        Err(error @ SyncError::Schema { .. }) => format!("refused, since {error}"),
         Ok(()) => "met".to_owned(),
         Err(error) => error.to_string(),
     };
-    writeln!(seen, "a worker of the next revision: {other}")?;
+    writeln!(seen, "a worker of another schema: {other}")?;
     assert_snapshot!(seen, @r#"
     statuses cut short: the worker's statuses were cut short, pods kept: ["ahead", "has", "lost", "never-reported"]
     first sync stream, sent:
@@ -763,7 +640,7 @@ async fn syncs_with_a_worker() -> Result<(), Box<dyn Error>> {
       pod never-reported id-2 at generation 1 Running, with a spec: true
       complete
       pod id-1 removed
-    a worker of the next revision: refused, at 2
+    a worker of another schema: refused, since the worker, of release "fake", was built with another schema of the worker API than this pamird
     "#);
     drop(role);
     threads.finish().await;
@@ -788,12 +665,11 @@ async fn removes_a_pod_at_its_end() -> Result<(), Box<dyn Error>> {
     )
     .await?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let role = ControlRole::new(database, Clock::new(UNIX_EPOCH), places, "test".to_owned());
     role.configure(Configuration {
@@ -810,7 +686,8 @@ async fn removes_a_pod_at_its_end() -> Result<(), Box<dyn Error>> {
     let (sent, mut received) = mpsc::unbounded_channel();
     let (later, taken) = mpsc::unbounded_channel();
     let fake = FakeWorker {
-        revision: REVISION,
+        schema_hash: SCHEMA_HASH,
+        store: ["", ""],
         statuses: vec![sync_response::Statement::PodStatus(status(
             "id-1",
             1,
@@ -827,9 +704,11 @@ async fn removes_a_pod_at_its_end() -> Result<(), Box<dyn Error>> {
     let syncing = spawn({
         let role = role.clone();
         async move {
-            let worker = client(control_end)
-                .await
-                .map_err(|error| error.to_string())?;
+            let worker = client(
+                pamir_grpc_transport::client(control_end)
+                    .await
+                    .map_err(|error| error.to_string())?,
+            );
             role.sync(worker).await.map_err(|error| error.to_string())
         }
     });
@@ -914,12 +793,11 @@ async fn acts_on_a_change_whose_caller_left() -> Result<(), Box<dyn Error>> {
     )
     .await?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let role = ControlRole::new(database, Clock::new(UNIX_EPOCH), places, "test".to_owned());
     role.configure(Configuration {
@@ -929,7 +807,8 @@ async fn acts_on_a_change_whose_caller_left() -> Result<(), Box<dyn Error>> {
     .await?;
     let (sent, mut received) = mpsc::unbounded_channel();
     let fake = FakeWorker {
-        revision: REVISION,
+        schema_hash: SCHEMA_HASH,
+        store: ["", ""],
         statuses: Vec::new(),
         sent,
         cut: false,
@@ -940,7 +819,7 @@ async fn acts_on_a_change_whose_caller_left() -> Result<(), Box<dyn Error>> {
     spawn(serve(worker_end, fake));
     let syncing = spawn({
         let role = role.clone();
-        let worker = client(control_end).await?;
+        let worker = client(pamir_grpc_transport::client(control_end).await?);
         async move { role.sync(worker).await }
     });
     role.wait_in_step(true).await;
@@ -996,12 +875,11 @@ async fn sends_a_pods_config_ahead_of_it() -> Result<(), Box<dyn Error>> {
     )
     .await?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let role = ControlRole::new(database, Clock::new(UNIX_EPOCH), places, "test".to_owned());
     role.configure(Configuration {
@@ -1022,7 +900,8 @@ async fn sends_a_pods_config_ahead_of_it() -> Result<(), Box<dyn Error>> {
     let (sent, mut received) = mpsc::unbounded_channel();
     let (read, reads) = oneshot::channel();
     let fake = FakeWorker {
-        revision: REVISION,
+        schema_hash: SCHEMA_HASH,
+        store: ["", ""],
         statuses: Vec::new(),
         sent,
         cut: false,
@@ -1033,7 +912,7 @@ async fn sends_a_pods_config_ahead_of_it() -> Result<(), Box<dyn Error>> {
     spawn(serve(worker_end, fake));
     let syncing = spawn({
         let role = role.clone();
-        let worker = client(control_end).await?;
+        let worker = client(pamir_grpc_transport::client(control_end).await?);
         async move { role.sync(worker).await }
     });
     role.wait_in_step(true).await;
@@ -1104,12 +983,11 @@ async fn removes_pods_whose_time_is_up() -> Result<(), Box<dyn Error>> {
     .await?;
     pause();
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let role = ControlRole::new(
         database,
@@ -1223,12 +1101,11 @@ async fn ends_a_sync_whose_statuses_are_not_stored() -> Result<(), Box<dyn Error
     )
     .await?;
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let role = ControlRole::new(database, Clock::new(UNIX_EPOCH), places, "test".to_owned());
     role.configure(Configuration {
@@ -1261,7 +1138,8 @@ async fn ends_a_sync_whose_statuses_are_not_stored() -> Result<(), Box<dyn Error
     let server = spawn(serve(
         worker_end,
         FakeWorker {
-            revision: REVISION,
+            schema_hash: SCHEMA_HASH,
+            store: ["", ""],
             statuses: vec![sync_response::Statement::PodStatus(ended)],
             sent,
             cut: false,
@@ -1269,7 +1147,9 @@ async fn ends_a_sync_whose_statuses_are_not_stored() -> Result<(), Box<dyn Error
             reads: Mutex::new(None),
         },
     ));
-    let synced = role.sync(client(control_end).await?).await;
+    let synced = role
+        .sync(client(pamir_grpc_transport::client(control_end).await?))
+        .await;
     server.abort();
     let _ = server.await;
     assert_snapshot!(
@@ -1301,12 +1181,11 @@ async fn sweeps_again_after_a_full_disk() -> Result<(), Box<dyn Error>> {
     .await?;
     pause();
     let places = Places {
-        registry: directory.path().join("registry"),
+        registry_socket: directory.path().join("registry-api.sock"),
         namespaces: directory.path().join("ns"),
         socket_user: getuid().as_raw(),
         socket_group: getgid().as_raw(),
     };
-    fs::create_dir_all(&places.registry)?;
     fs::create_dir_all(&places.namespaces)?;
     let role = ControlRole::new(database, Clock::new(UNIX_EPOCH), places, "test".to_owned());
     without_idling(role.configure(Configuration {

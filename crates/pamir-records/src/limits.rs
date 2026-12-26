@@ -1,20 +1,17 @@
 //! The limits on what a spec and the config may hold. Each repeated field
 //! and each field of free text has one, fixed for every namespace. The limits
 //! are chosen so that everything worked out from a record fits its own cap
-//! by construction: the relay's and the registry's files, each message of
-//! the worker API in either direction, and a run's status. The control role
-//! checks a spec and the config against them, and text that Pamir writes
-//! itself, such as a run's end message, is cut to its limit where it is
-//! made. `pamir-worker-api`'s test `the_largest_records_fit` builds the
-//! largest records the limits allow, and shows that each output fits.
+//! by construction: each message of the worker API, of the relay API, and of
+//! the registry API, in either direction. The control role checks a spec and
+//! the config against them, and text that Pamir writes itself, such as a run's
+//! end message, is cut to its limit where it is made. `pamir-worker-api`'s test
+//! `the_largest_records_fit` builds the largest records the limits allow, and
+//! shows that each output fits.
 //!
-//! The fields that reach the relay's pod file, of 1 MiB, have the tightest
-//! limits: containers, labels, listeners, upstreams, and callers. The fields
-//! that reach only a container's exec are held to the kernel's own limits,
-//! and the whole spec to [`SPEC_BYTES`]. The text that reaches a file as
-//! JSON holds no character that JSON escapes, but for a registry key's line
-//! breaks, `"`, and `\`, which JSON writes in two bytes each. So a field takes
-//! in the file the bytes its limit counts, and a key twice them at most.
+//! The fields that the relay is told have the tightest limits: containers,
+//! labels, listeners, upstreams, and callers. The fields that reach only a
+//! container's exec are held to the kernel's own limits, and the whole spec to
+//! [`SPEC_BYTES`].
 
 use std::{
     error::Error,
@@ -90,8 +87,7 @@ pub const HOST_PATH_PREFIXES: usize = 1024;
 /// The most keys a namespace's registry takes tokens from.
 pub const REGISTRY_KEYS: usize = 32;
 
-/// The most bytes a registry key's id takes, of printable ASCII but `"` and
-/// `\`.
+/// The most bytes a registry key's id takes, of printable ASCII.
 pub const REGISTRY_KEY_ID_BYTES: usize = 256;
 
 /// The most bytes a registry key takes, as PEM, of printable ASCII and line
@@ -105,8 +101,8 @@ pub const OPENINGS: usize = 4096;
 /// The most destinations the config denies.
 pub const DENIED_DESTINATIONS: usize = 4096;
 
-/// The most published ports the config names, each of which the relay's
-/// machine file lists, and the relay's answer to it may name with a reason.
+/// The most published ports the config names, each of which the relay is told
+/// of, and may name in its answer with a reason.
 pub const PUBLISHED_PORTS: usize = 1024;
 
 /// The highest id a pod has: each of a pod's ids has one in its namespace's
@@ -363,14 +359,10 @@ pub fn check_namespace_limits(namespace: &Namespace) -> Result<(), PastLimit> {
     )?;
     for key in &namespace.registry_keys {
         bytes("registry_keys.id", key.id.len(), REGISTRY_KEY_ID_BYTES)?;
-        if !key
-            .id
-            .bytes()
-            .all(|byte| (b' '..=b'~').contains(&byte) && byte != b'"' && byte != b'\\')
-        {
+        if !key.id.bytes().all(|byte| (b' '..=b'~').contains(&byte)) {
             return Err(PastLimit {
                 field: format!("registry_keys[{}].id", key.id),
-                reason: "a key's id holds printable ASCII but `\"` and `\\`".to_owned(),
+                reason: "a key's id holds printable ASCII".to_owned(),
             });
         }
         let field = format!("registry_keys[{}].public_key", key.id);

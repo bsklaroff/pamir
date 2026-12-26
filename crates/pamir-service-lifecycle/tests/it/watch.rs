@@ -1,21 +1,12 @@
 use std::{
     error::Error,
-    ffi::OsStr,
     fmt::Write as _,
     fs::{self, OpenOptions},
     io::Write as _,
-    os::unix::{
-        fs::{PermissionsExt, symlink},
-        net::UnixListener,
-    },
 };
 
 use insta::assert_snapshot;
-use pamir_service_lifecycle::{Also, Directory, Look, Watch, Watched};
-use rustix::{
-    fs::{CWD, FileType, Mode, mknodat},
-    process::umask,
-};
+use pamir_service_lifecycle::{Also, Look, Watch, Watched};
 use tempfile::tempdir;
 
 /// Names the directories of a test in what it reports.
@@ -40,10 +31,9 @@ fn describe(looks: &[Look], names: &[(Watched, &str)]) -> String {
 /// A directory is first reported as one to read whole, at the start and when
 /// it is added later. A file moved into place is reported by both its
 /// names, as one moved away from the other. A file written in place is
-/// reported only where that was asked for. A file moved away is reported,
-/// and so is one removed, which then reads as absent. A directory removed is
-/// gone, though a `Directory` for it is kept, and the files removed with it
-/// are not reported. A directory moved away is gone, and what changes in it
+/// reported only where that was asked for. A file moved away is reported, and
+/// so is one removed. A directory removed is gone, and the files removed with
+/// it are not reported. A directory moved away is gone, and what changes in it
 /// after is not reported.
 ///
 /// A change that reports nothing is shown by one that reports, made after
@@ -65,11 +55,8 @@ async fn reports_what_changed() -> Result<(), Box<dyn Error>> {
         describe(&watch.next().await?, &[(relay_watched, "relay")])
     )?;
 
-    fs::write(relay.join("pod.web.a.json.new"), "{}")?;
-    fs::rename(
-        relay.join("pod.web.a.json.new"),
-        relay.join("pod.web.a.json"),
-    )?;
+    fs::write(relay.join("a.sock.new"), "{}")?;
+    fs::rename(relay.join("a.sock.new"), relay.join("a.sock"))?;
     writeln!(
         reported,
         "moved into place: {}",
@@ -86,7 +73,7 @@ async fn reports_what_changed() -> Result<(), Box<dyn Error>> {
 
     OpenOptions::new()
         .append(true)
-        .open(relay.join("pod.web.a.json"))?
+        .open(relay.join("a.sock"))?
         .write_all(b" ")?;
     fs::write(logs.join("web.a.app.stdout"), "printed\n")?;
     writeln!(
@@ -95,36 +82,30 @@ async fn reports_what_changed() -> Result<(), Box<dyn Error>> {
         describe(&watch.next().await?, &names)
     )?;
 
-    fs::rename(
-        relay.join("pod.web.a.json"),
-        directory.path().join("away.json"),
-    )?;
+    fs::rename(relay.join("a.sock"), directory.path().join("away.json"))?;
     writeln!(
         reported,
         "moved away: {}",
         describe(&watch.next().await?, &names)
     )?;
 
-    fs::write(relay.join("pod.web.b.json"), "{}")?;
-    fs::remove_file(relay.join("pod.web.b.json"))?;
-    let removed = describe(&watch.next().await?, &names);
-    let read = Directory::open(&relay)?.read(OsStr::new("pod.web.b.json"), 1024)?;
-    writeln!(reported, "removed: {removed}, and then read: {read:?}")?;
-
-    let kept = Directory::open(&logs)?;
-    fs::remove_file(logs.join("web.a.app.stdout"))?;
-    fs::remove_dir(&logs)?;
-    fs::write(relay.join("pod.web.c.json.new"), "{}")?;
-    fs::rename(
-        relay.join("pod.web.c.json.new"),
-        relay.join("pod.web.c.json"),
-    )?;
+    fs::write(relay.join("b.sock"), "{}")?;
+    fs::remove_file(relay.join("b.sock"))?;
     writeln!(
         reported,
-        "logs removed, with a Directory for it kept: {}",
+        "removed: {}",
         describe(&watch.next().await?, &names)
     )?;
-    drop(kept);
+
+    fs::remove_file(logs.join("web.a.app.stdout"))?;
+    fs::remove_dir(&logs)?;
+    fs::write(relay.join("c.sock.new"), "{}")?;
+    fs::rename(relay.join("c.sock.new"), relay.join("c.sock"))?;
+    writeln!(
+        reported,
+        "logs removed: {}",
+        describe(&watch.next().await?, &names)
+    )?;
 
     let moving = directory.path().join("moving");
     fs::create_dir(&moving)?;
@@ -146,16 +127,10 @@ async fn reports_what_changed() -> Result<(), Box<dyn Error>> {
         "moving moved away: {}",
         describe(&watch.next().await?, &names)
     )?;
-    fs::write(moved.join("pod.web.d.json.new"), "{}")?;
-    fs::rename(
-        moved.join("pod.web.d.json.new"),
-        moved.join("pod.web.d.json"),
-    )?;
-    fs::write(relay.join("pod.web.e.json.new"), "{}")?;
-    fs::rename(
-        relay.join("pod.web.e.json.new"),
-        relay.join("pod.web.e.json"),
-    )?;
+    fs::write(moved.join("d.sock.new"), "{}")?;
+    fs::rename(moved.join("d.sock.new"), moved.join("d.sock"))?;
+    fs::write(relay.join("e.sock.new"), "{}")?;
+    fs::rename(relay.join("e.sock.new"), relay.join("e.sock"))?;
     writeln!(
         reported,
         "a file moved into the moved directory, and one into relay: {}",
@@ -164,15 +139,15 @@ async fn reports_what_changed() -> Result<(), Box<dyn Error>> {
 
     assert_snapshot!(reported, @"
     relay added: read all of relay
-    moved into place: look at pod.web.a.json.new in relay; look at pod.web.a.json in relay
+    moved into place: look at a.sock.new in relay; look at a.sock in relay
     logs added: read all of logs
     written in place: look at web.a.app.stdout in logs
-    moved away: look at pod.web.a.json in relay
-    removed: look at pod.web.b.json in relay, and then read: None
-    logs removed, with a Directory for it kept: look at pod.web.c.json.new in relay; look at pod.web.c.json in relay; logs is gone
+    moved away: look at a.sock in relay
+    removed: look at b.sock in relay
+    logs removed: look at c.sock.new in relay; look at c.sock in relay; logs is gone
     moving added: read all of moving
     moving moved away: moving is gone
-    a file moved into the moved directory, and one into relay: look at pod.web.e.json.new in relay; look at pod.web.e.json in relay
+    a file moved into the moved directory, and one into relay: look at e.sock.new in relay; look at e.sock in relay
     ");
 
     Ok(())
@@ -230,76 +205,5 @@ async fn reports_an_overflow_as_all() -> Result<(), Box<dyn Error>> {
     added: read all of logs; read all of relay
     overflowed: read all of logs; relay is gone
     ");
-    Ok(())
-}
-
-/// A file is read whole where it is a regular file within its limit. A name
-/// that is not there gives nothing, and a link, a FIFO, a socket, and a file
-/// past the limit are refused, the FIFO without waiting on a writer. A file
-/// replaced takes the mode it is given whatever the umask, and leaves no
-/// other name behind. A FIFO a stopped writer left at the other name is
-/// removed, and not opened.
-#[test]
-fn reads_and_replaces_files() -> Result<(), Box<dyn Error>> {
-    let directory = tempdir()?;
-    let path = directory.path();
-    fs::write(path.join("machine.json"), "{\"version\":1}")?;
-    fs::write(path.join("large.json"), "x".repeat(1025))?;
-    symlink(path.join("machine.json"), path.join("link.json"))?;
-    mknodat(
-        CWD,
-        path.join("fifo.json"),
-        FileType::Fifo,
-        Mode::RUSR | Mode::WUSR,
-        0,
-    )?;
-    mknodat(
-        CWD,
-        path.join("machine.json.new"),
-        FileType::Fifo,
-        Mode::RUSR | Mode::WUSR,
-        0,
-    )?;
-    let _socket = UnixListener::bind(path.join("socket.json"))?;
-    let opened = Directory::open(path)?;
-    let mut read = String::new();
-    for name in [
-        "machine.json",
-        "missing.json",
-        "link.json",
-        "fifo.json",
-        "socket.json",
-        "large.json",
-    ] {
-        match opened.read(OsStr::new(name), 1024) {
-            Ok(Some(contents)) => writeln!(read, "{name}: {:?}", String::from_utf8(contents)?)?,
-            Ok(None) => writeln!(read, "{name}: not there")?,
-            Err(error) => writeln!(read, "{name}: {error}")?,
-        }
-    }
-    // nextest, which runs the repository's tests, runs each test in a
-    // process of its own, so the umask changes nothing else.
-    umask(Mode::from_raw_mode(0o077));
-    opened.replace(OsStr::new("machine.json"), b"{\"version\":2}", 0o640)?;
-    let mode = fs::metadata(path.join("machine.json"))?
-        .permissions()
-        .mode()
-        & 0o777;
-    writeln!(
-        read,
-        "replaced: {:?}, mode {mode:o}",
-        String::from_utf8(fs::read(path.join("machine.json"))?)?
-    )?;
-    writeln!(read, "names: {:?}", opened.names()?)?;
-    assert_snapshot!(read, @r#"
-    machine.json: "{\"version\":1}"
-    missing.json: not there
-    link.json: `link.json` is a link
-    fifo.json: `fifo.json` is not a regular file
-    socket.json: `socket.json` is not a regular file
-    large.json: `large.json` is larger than 1024 bytes
-    replaced: "{\"version\":2}", mode 640
-    names: ["fifo.json", "large.json", "link.json", "machine.json", "socket.json"]
-    "#);
     Ok(())
 }

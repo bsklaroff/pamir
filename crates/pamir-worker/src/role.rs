@@ -1,14 +1,15 @@
 //! The worker role's handle on its records, and the worker API it serves the
 //! control role. Every change is acted on once it is on disk, by what it
-//! says: a status to send, a run's output to remove, or a step for the engine,
-//! which takes them from the queue the role was made with.
+//! says: a status to send, a run's output to remove, or a step for the pod
+//! runner, which takes them from the queue the role was made with.
 //! [`WorkerRole::hand`] waits for one change. A stream from the control role
-//! hands its opening list as one change, and then each change as it reads
-//! it, and acts on the answers in order, so the changes share commits.
+//! hands its opening list as one change, and then each change as it reads it,
+//! and acts on the answers in order, so the changes share commits.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
     io,
+    ops::ControlFlow,
     path::PathBuf,
     pin::pin,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
@@ -17,8 +18,12 @@ use std::{
 };
 
 use pamir_database::{Answer, Changes, Database, Outcome, Records, Role, answers, follow};
+use pamir_grpc_transport::{
+    outbox::{self, Outbox},
+    sync::{STREAM_BUFFER, deliver, full_list},
+};
+use pamir_identifiers::{Run, RunNumber};
 use pamir_records::{
-    limits::{END_MESSAGE_BYTES, cut},
     shared::schema::{UnboundPort, WorkerStatus},
     worker::{
         AllDesired, Asked, Effect, RunStart, Worker, WorkerChange, WorkerRefusal, namespace_status,
@@ -26,14 +31,12 @@ use pamir_records::{
     },
 };
 use pamir_service_lifecycle::{Clock, JobThread, Jobs, Threads};
-use pamir_state_files::{Run, RunNumber, paths::run_directory};
 use pamir_worker_api::{
-    REVISION,
-    outbox::{self, Outbox},
+    SCHEMA_HASH,
     schema::{
-        Complete, GetWorkerRequest, GetWorkerResponse, ListPodRunsRequest, ListPodRunsResponse,
-        PodGone, SyncRequest, SyncResponse, list_pod_runs_response, sync_request, sync_response,
-        worker_service_server::WorkerService,
+        Complete, DesiredPod, GetWorkerRequest, GetWorkerResponse, ListPodRunsRequest,
+        ListPodRunsResponse, PodGone, SyncRequest, SyncResponse, list_pod_runs_response,
+        sync_request, sync_response, worker_service_server::WorkerService,
     },
 };
 use prost_types::Timestamp;
@@ -45,11 +48,10 @@ use tokio_stream::{Iter, iter, wrappers::ReceiverStream};
 use tonic::{Request, Response, Status, Streaming};
 use tracing::{error, warn};
 
-use crate::output::{named, remove_output, remove_stray_output};
-
-/// The statuses a stream holds before a reader takes them. The rest waits in
-/// the outbox.
-const STREAM_BUFFER: usize = 16;
+use crate::{
+    output::{named, remove_output, remove_stray_output},
+    relay::RelayEnd,
+};
 
 /// What `GetWorker` says of the worker and its machine, read once when
 /// pamird starts.
@@ -71,35 +73,47 @@ pub struct Facts {
     pub snapshots_directory: String,
 }
 
-/// The facts of a pod's run that the engine holds in memory. A status of the
-/// pod carries them while the run is the pod's latest.
-#[derive(Clone, Debug)]
+/// The facts of a pod's run that are held in memory alone: what the pod runner
+/// says of it, and the relay. A status of the pod carries them while the run is
+/// the pod's latest.
+#[derive(Clone, Debug, PartialEq)]
 struct RunMemory {
     run: u64,
     waiting_until: Option<Timestamp>,
     relay_failure: Option<String>,
 }
 
+/// The relay's answer about the published ports.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct RelayAnswer {
+    /// The generation of the worker's config that it answers.
+    pub(crate) generation: u64,
+    /// The ports that it could not bind.
+    pub(crate) unbound: Vec<UnboundPort>,
+}
+
 /// The worker role: its records, and what it acts on.
 #[derive(Clone)]
 pub struct WorkerRole {
-    shared: Arc<Shared>,
+    pub(crate) shared: Arc<Shared>,
 }
 
-struct Shared {
+pub(crate) struct Shared {
     changes: Changes<WorkerRole>,
-    facts: Facts,
+    pub(crate) facts: Facts,
     clock: Clock,
     /// The directory of the runs' output.
     logs: PathBuf,
     /// The thread that removes a run's output, which waits on the disk.
     files: JobThread<FileJob>,
-    engine: mpsc::UnboundedSender<Effect>,
+    pod_runner: mpsc::UnboundedSender<Effect>,
     /// The outbox of the control role's open stream, if one is open.
     stream: Mutex<Option<OpenStream>>,
-    /// What the engine holds of a run of each pod, by the pod's id.
+    /// The facts held in memory of a run of each pod, by the pod's id.
     memory: Mutex<BTreeMap<String, RunMemory>>,
-    unbound_ports: Mutex<Vec<UnboundPort>>,
+    /// The relay's latest answer, which may be to an earlier config.
+    relay_answer: Mutex<Option<RelayAnswer>>,
+    pub(crate) relay: RelayEnd,
 }
 
 /// The one sync stream that the worker takes changes from.
@@ -115,6 +129,7 @@ impl Role for WorkerRole {
 
     fn act(&self, effects: &Vec<Effect>) {
         for effect in effects {
+            self.act_for_relay(effect);
             match effect {
                 Effect::PodChanged { pod_id } => self.send(Item::Pod(pod_id.clone())),
                 Effect::PodGone { pod_id } => {
@@ -133,7 +148,7 @@ impl Role for WorkerRole {
                     run,
                 } => self.remove_output(namespace, pod, *run),
                 // The second match sends the namespace's status, and the
-                // engine reads a run's block from the run's record.
+                // pod runner reads a run's block from the run's record.
                 Effect::NamespaceStatusChanged { .. } => {}
                 Effect::StartRun { .. }
                 | Effect::StopRun { .. }
@@ -143,10 +158,10 @@ impl Role for WorkerRole {
                 | Effect::WorkerConfigChanged
                 | Effect::NamespaceConfigChanged { .. }
                 | Effect::NamespaceConfigDropped { .. } => {
-                    // The engine has ended once the role is ending, and a
+                    // The pod runner has ended once the role is ending, and a
                     // step it would have taken is taken again at the next
                     // start, from the records.
-                    let _ = self.shared.engine.send(effect.clone());
+                    let _ = self.shared.pod_runner.send(effect.clone());
                 }
             }
             match effect {
@@ -171,12 +186,12 @@ impl Role for WorkerRole {
 }
 
 impl WorkerRole {
-    /// The worker role over its open store, and the queue of what the engine is
-    /// to do, in the order the stored changes said. It starts a thread,
-    /// `worker-files`, that removes each removed run's output: an unlink on the
-    /// disk of `logs` can wait for seconds while an image unpacks onto it, and
-    /// the loop never waits on the disk. It spawns the task that acts on each
-    /// change.
+    /// The worker role over its open store, and the queue of what the pod
+    /// runner is to do, in the order the stored changes said. It starts a
+    /// thread, `worker-files`, that removes each removed run's output: an
+    /// unlink on the disk of `logs` can wait for seconds while an image unpacks
+    /// onto it, and the loop never waits on the disk. It spawns the task that
+    /// acts on each change.
     pub fn new(
         threads: &impl Threads,
         database: Database<Worker>,
@@ -210,7 +225,7 @@ impl WorkerRole {
                 }
             }
         })?;
-        let (engine, steps) = mpsc::unbounded_channel();
+        let (pod_runner, steps) = mpsc::unbounded_channel();
         Ok((
             WorkerRole {
                 shared: Arc::new(Shared {
@@ -219,10 +234,11 @@ impl WorkerRole {
                     clock,
                     logs,
                     files,
-                    engine,
+                    pod_runner,
                     stream: Mutex::new(None),
                     memory: Mutex::new(BTreeMap::new()),
-                    unbound_ports: Mutex::new(Vec::new()),
+                    relay_answer: Mutex::new(None),
+                    relay: RelayEnd::default(),
                 }),
             },
             steps,
@@ -245,16 +261,24 @@ impl WorkerRole {
         self.shared.changes.hand(self, change).await
     }
 
-    /// Records what the engine holds of a run: until when its pod waits before
-    /// the next one, and the relay's reason for no longer carrying it. The
-    /// pod's status is sent again. A status shows a pod's latest run alone, so
+    /// Records until when a run's pod waits before the next one, as the pod
+    /// runner says it.
+    pub fn set_waiting(&self, run: u64, until: Option<Timestamp>) {
+        self.remember(run, |memory| memory.waiting_until = until);
+    }
+
+    /// Records the relay's reason for no longer carrying a run, or that it has
+    /// none.
+    pub(crate) fn set_relay_failure(&self, run: u64, reason: Option<String>) {
+        self.remember(run, |memory| {
+            memory.relay_failure = reason;
+        });
+    }
+
+    /// Changes what is held in memory of a run, and sends its pod's status
+    /// again where that changed. A status shows a pod's latest run alone, so
     /// what is said of an earlier one, or of a pod that is gone, is dropped.
-    pub fn remember(
-        &self,
-        run: u64,
-        waiting_until: Option<Timestamp>,
-        relay_failure: Option<String>,
-    ) {
+    fn remember(&self, run: u64, change: impl FnOnce(&mut RunMemory)) {
         let snapshot = self.database().snapshot();
         let state = snapshot.state();
         let Some(pod) = state
@@ -268,15 +292,20 @@ impl WorkerRole {
         else {
             return;
         };
-        lock(&self.shared.memory).insert(
-            pod.id.clone(),
-            RunMemory {
-                run,
-                waiting_until,
-                relay_failure: relay_failure.map(|text| cut(text, END_MESSAGE_BYTES)),
-            },
-        );
-        self.send(Item::Pod(pod.id.clone()));
+        let mut memories = lock(&self.shared.memory);
+        let held = memories.get(&pod.id).filter(|memory| memory.run == run);
+        let before = held.cloned().unwrap_or(RunMemory {
+            run,
+            waiting_until: None,
+            relay_failure: None,
+        });
+        let mut memory = before.clone();
+        change(&mut memory);
+        if memory != before {
+            memories.insert(pod.id.clone(), memory);
+            drop(memories);
+            self.send(Item::Pod(pod.id.clone()));
+        }
     }
 
     /// Removes the output that no run in the records names. pamird's start waits
@@ -312,18 +341,15 @@ impl WorkerRole {
         }
     }
 
-    /// Records the published ports the relay could not bind, and sends the
-    /// worker's status again.
-    pub fn set_unbound_ports(&self, ports: Vec<UnboundPort>) {
-        let ports = ports
-            .into_iter()
-            .map(|port| UnboundPort {
-                message: cut(port.message, END_MESSAGE_BYTES),
-                ..port
-            })
-            .collect();
-        *lock(&self.shared.unbound_ports) = ports;
-        self.send(Item::WorkerStatus);
+    /// Records the relay's latest answer about the published ports, or that it
+    /// has given none, and sends the worker's status again where that changed.
+    pub(crate) fn set_relay_answer(&self, answer: Option<RelayAnswer>) {
+        let mut held = lock(&self.shared.relay_answer);
+        if *held != answer {
+            *held = answer;
+            drop(held);
+            self.send(Item::WorkerStatus);
+        }
     }
 
     /// Hands the file thread a run's output to remove, which only the run's
@@ -333,7 +359,7 @@ impl WorkerRole {
             warn!(namespace, pod, run, "a removed run's names are not names");
             return;
         };
-        let directory = run_directory(&self.shared.logs, &run);
+        let directory = self.shared.logs.join(run.to_string());
         if self
             .shared
             .files
@@ -357,16 +383,24 @@ impl WorkerRole {
         let snapshot = self.database().snapshot();
         let state = snapshot.state();
         Some(match item {
-            Item::WorkerStatus => sync_response::Statement::WorkerStatus(WorkerStatus {
-                unbound_ports: lock(&self.shared.unbound_ports).clone(),
-                ..worker_status(state)
-            }),
+            Item::WorkerStatus => {
+                let status = worker_status(state);
+                // The answer to an earlier config is no answer to this one.
+                let answer = lock(&self.shared.relay_answer)
+                    .clone()
+                    .filter(|answer| answer.generation == status.generation);
+                sync_response::Statement::WorkerStatus(WorkerStatus {
+                    ports_answered: answer.is_some(),
+                    unbound_ports: answer.map(|answer| answer.unbound).unwrap_or_default(),
+                    ..status
+                })
+            }
             Item::NamespaceStatus(namespace) => {
                 sync_response::Statement::NamespaceStatus(namespace_status(state, &namespace)?)
             }
             Item::Pod(pod_id) => {
-                // A new run may have begun since the engine spoke of the last
-                // one, and a pod waits only while it is due another.
+                // A new run may have begun since the pod runner spoke of the
+                // last one, and a pod waits only while it is due another.
                 let latest = state.latest_run(&pod_id);
                 let memory = lock(&self.shared.memory)
                     .get(&pod_id)
@@ -462,12 +496,36 @@ impl WorkerRole {
         mut incoming: Streaming<SyncRequest>,
         answers: mpsc::Sender<Answer<Worker>>,
     ) {
-        let mut all_desired = Some(AllDesired {
+        let mut all_desired = AllDesired {
             worker_config: None,
             namespace_configs: Vec::new(),
             pods: Vec::new(),
             start: self.start(),
-        });
+        };
+        let listed = full_list(&mut incoming, |request| {
+            match request.statement {
+                Some(sync_request::Statement::WorkerConfig(config)) => {
+                    all_desired.worker_config = Some(config);
+                }
+                Some(sync_request::Statement::NamespaceConfig(config)) => {
+                    all_desired.namespace_configs.push(config);
+                }
+                Some(sync_request::Statement::DesiredPod(desired)) => {
+                    all_desired.pods.extend(asked(desired));
+                }
+                Some(sync_request::Statement::Complete(_)) => return ControlFlow::Break(()),
+                Some(
+                    sync_request::Statement::NamespaceRemoved(_)
+                    | sync_request::Statement::PodRemoved(_),
+                )
+                | None => warn!("a statement in the control role's list names nothing to have"),
+            }
+            ControlFlow::Continue(())
+        })
+        .await;
+        if listed.is_err() {
+            return;
+        }
         // Once a change is not stored, the follower takes no more, and the
         // stream is about to end. A change handed until then does no harm,
         // since the resync says everything again. One decided without the
@@ -476,59 +534,41 @@ impl WorkerRole {
         let hand = async |change| {
             let _ = answers.send(self.shared.changes.hand(self, change)).await;
         };
+        all_desired.start = self.start();
+        hand(WorkerChange::TakeAllDesired(all_desired)).await;
         while let Ok(Some(request)) = incoming.message().await {
-            let Some(statement) = request.statement else {
-                warn!("a statement from the control role says nothing");
-                continue;
-            };
-            match statement {
-                sync_request::Statement::WorkerConfig(config) => match &mut all_desired {
-                    Some(all_desired) => all_desired.worker_config = Some(config),
-                    None => hand(WorkerChange::HoldWorkerConfig(config)).await,
-                },
-                sync_request::Statement::NamespaceConfig(config) => match &mut all_desired {
-                    Some(all_desired) => all_desired.namespace_configs.push(config),
-                    None => hand(WorkerChange::HoldNamespaceConfig(config)).await,
-                },
-                sync_request::Statement::DesiredPod(desired) => {
-                    let Some(pod) = desired.pod else {
-                        warn!("a pod asked for by the control role has no pod");
+            let change = match request.statement {
+                Some(sync_request::Statement::WorkerConfig(config)) => {
+                    WorkerChange::HoldWorkerConfig(config)
+                }
+                Some(sync_request::Statement::NamespaceConfig(config)) => {
+                    WorkerChange::HoldNamespaceConfig(config)
+                }
+                Some(sync_request::Statement::DesiredPod(desired)) => {
+                    let Some(Asked { pod, spec }) = asked(desired) else {
                         continue;
                     };
-                    match &mut all_desired {
-                        Some(all_desired) => all_desired.pods.push(Asked {
-                            pod,
-                            spec: desired.spec,
-                        }),
-                        None => {
-                            hand(WorkerChange::Desire {
-                                pod,
-                                spec: desired.spec,
-                                start: self.start(),
-                            })
-                            .await
-                        }
+                    WorkerChange::Desire {
+                        pod,
+                        spec,
+                        start: self.start(),
                     }
                 }
-                sync_request::Statement::Complete(_) => {
-                    if let Some(mut whole) = all_desired.take() {
-                        whole.start = self.start();
-                        hand(WorkerChange::TakeAllDesired(whole)).await;
-                    }
-                }
-                sync_request::Statement::NamespaceRemoved(removed) => {
-                    hand(WorkerChange::DropNamespaceConfig {
+                Some(sync_request::Statement::NamespaceRemoved(removed)) => {
+                    WorkerChange::DropNamespaceConfig {
                         namespace: removed.namespace,
-                    })
-                    .await;
+                    }
                 }
-                sync_request::Statement::PodRemoved(removed) => {
-                    hand(WorkerChange::Release {
-                        pod_id: removed.pod_id,
-                    })
-                    .await;
+                Some(sync_request::Statement::PodRemoved(removed)) => WorkerChange::Release {
+                    pod_id: removed.pod_id,
+                },
+                Some(sync_request::Statement::Complete(_)) => continue,
+                None => {
+                    warn!("a statement from the control role says nothing");
+                    continue;
                 }
-            }
+            };
+            hand(change).await;
         }
     }
 
@@ -539,23 +579,31 @@ impl WorkerRole {
         outbox: Arc<Outbox<Item>>,
         responses: mpsc::Sender<Result<SyncResponse, Status>>,
     ) {
-        while let Some(next) = outbox.next().await {
-            let response = match next {
-                Ok(item) => match self.message(item) {
-                    Some(statement) => Ok(SyncResponse {
-                        statement: Some(statement),
-                    }),
-                    None => continue,
-                },
-                Err(failure) => Err(failure),
-            };
-            let failed = response.is_err();
-            // A reader that is gone needs no more, and no reason.
-            if responses.send(response).await.is_err() || failed {
-                return;
-            }
+        let delivered = deliver(&outbox, &responses, |item| {
+            self.message(item).map(|statement| {
+                Ok(SyncResponse {
+                    statement: Some(statement),
+                })
+            })
+        })
+        .await;
+        if let Err(failure) = delivered {
+            // A reader that is gone needs no reason.
+            let _ = responses.send(Err(failure)).await;
         }
     }
+}
+
+/// The pod that a statement of the control role asks for, where it names one.
+fn asked(desired: DesiredPod) -> Option<Asked> {
+    let Some(pod) = desired.pod else {
+        warn!("a pod asked for by the control role has no pod");
+        return None;
+    };
+    Some(Asked {
+        pod,
+        spec: desired.spec,
+    })
 }
 
 /// A job of the worker role's file thread.
@@ -587,7 +635,7 @@ impl outbox::Item for Item {
     }
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -600,7 +648,7 @@ impl WorkerService for WorkerRole {
         let facts = &self.shared.facts;
         Ok(Response::new(GetWorkerResponse {
             release: facts.release.clone(),
-            revision: REVISION,
+            schema_hash: SCHEMA_HASH.to_vec(),
             records_version: u32::try_from(Worker::MIGRATIONS.len()).unwrap_or(u32::MAX),
             netshim_wire_format: facts.netshim_wire_format,
             enforces_runc_root_size: facts.enforces_runc_root_size,

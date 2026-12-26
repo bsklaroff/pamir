@@ -19,8 +19,8 @@ The service that a worker serves to the control role.
 #### GetWorker
 
 Returns the worker's versions and what its host has. The control role
-calls it first, and goes no further with a worker whose revision of the
-worker API differs from its own.
+calls it first, and goes no further with a worker whose schema of this API
+differs from its own.
 
 - Request: [`GetWorkerRequest`](#pamir.worker.GetWorkerRequest)
 - Response: [`GetWorkerResponse`](#pamir.worker.GetWorkerResponse)
@@ -56,7 +56,7 @@ The request for `GetWorker`.
 | Field | Type | Description |
 |---|---|---|
 | `release` | `string` | The release of pamird that the control role is. |
-| `revision` | `uint32` | The revision of the worker API that the control role uses. |
+| `schema_hash` | `bytes` | The SHA-256 hash of the schema of this API that the control role was built with, 32 bytes. |
 
 <a id="pamir.worker.GetWorkerResponse"></a>
 
@@ -67,7 +67,7 @@ The response to `GetWorker`.
 | Field | Type | Description |
 |---|---|---|
 | `release` | `string` | The release of pamird that the worker is. |
-| `revision` | `uint32` | The revision of the worker API that the worker uses. |
+| `schema_hash` | `bytes` | The SHA-256 hash of the schema of this API that the worker was built with, 32 bytes. |
 | `records_version` | `uint32` | The number of migrations that the worker's store has had. It is the version of every record the worker sends. |
 | `netshim_wire_format` | `uint32` | The version of the wire format that the worker's netshim uses. |
 | `enforces_runc_root_size` | `bool` | Whether the worker can enforce a size limit on the root filesystem of a runc container. |

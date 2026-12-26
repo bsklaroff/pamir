@@ -1,21 +1,19 @@
 use std::{
     error::Error,
-    fs::metadata,
     io, mem,
     net::{Ipv4Addr, TcpListener, UdpSocket},
     os::{
         fd::{AsFd, OwnedFd},
-        unix::{
-            fs::{MetadataExt, PermissionsExt},
-            net::{UnixListener, UnixStream},
-        },
+        unix::net::UnixStream,
     },
     thread,
 };
 
 use insta::assert_snapshot;
 use pamir_netwall::{ResolverSockets, receive_sockets};
-use pamir_worker::resolver::{bind_listener, serve};
+use pamir_relay_api::SCHEMA_HASH;
+use pamir_service_lifecycle::socket::bind;
+use pamir_worker::resolver::serve;
 use rustix::net::sockopt::{socket_acceptconn, socket_type};
 use tempfile::tempdir;
 use tokio::{spawn, sync::oneshot};
@@ -25,24 +23,16 @@ use crate::logged::Logged;
 
 /// The exchange on a unix socket in a temporary directory, with the test as
 /// the relay and a making function that binds two ordinary sockets. The
-/// version and two descriptors arrive, a datagram socket and then a
-/// listening one. A making that fails gives a closed connection and no
-/// descriptor, and its reason is logged. The socket is bound over the stale
-/// ones a pamird that stopped leaves, at its path and at the path it is
-/// bound under first.
+/// two descriptors arrive, a datagram socket and then a listening one. A
+/// making that fails gives a closed connection and no descriptor, and its
+/// reason is logged, once for two of them, since the relay may ask without end.
 #[tokio::test(flavor = "current_thread")]
 async fn hands_the_sockets_over() -> Result<(), Box<dyn Error>> {
     let logged = Logged::default();
     let _subscriber = set_default(logged.subscriber());
     let directory = tempdir()?;
     let path = directory.path().join("resolver.sock");
-    let group = metadata(directory.path())?.gid();
-    drop(UnixListener::bind(&path)?);
-    drop(UnixListener::bind(
-        directory.path().join("resolver.sock.new"),
-    )?);
-    let listener = bind_listener(&path, group)?;
-    let mode = metadata(&path)?.permissions().mode() & 0o777;
+    let listener = bind(&path, 0o660, None)?;
     // The first making binds two sockets, and the second fails, as where
     // the netwall's namespace is gone.
     let mut first = true;
@@ -60,8 +50,8 @@ async fn hands_the_sockets_over() -> Result<(), Box<dyn Error>> {
     thread::Builder::new().spawn(move || {
         let ask = || -> Result<String, String> {
             let connection = UnixStream::connect(&path).map_err(|error| error.to_string())?;
-            match receive_sockets(connection.as_fd()) {
-                Ok((version, sockets)) => {
+            match receive_sockets(connection.as_fd(), &SCHEMA_HASH) {
+                Ok(sockets) => {
                     let describe = |socket: &OwnedFd| -> Result<String, String> {
                         let kind = socket_type(socket).map_err(|error| error.to_string())?;
                         let listening =
@@ -69,7 +59,7 @@ async fn hands_the_sockets_over() -> Result<(), Box<dyn Error>> {
                         Ok(format!("{kind:?}, listening {listening}"))
                     };
                     Ok(format!(
-                        "version {version}: first {}; second {}",
+                        "first {}; second {}",
                         describe(&sockets.datagram)?,
                         describe(&sockets.listening)?
                     ))
@@ -80,8 +70,9 @@ async fn hands_the_sockets_over() -> Result<(), Box<dyn Error>> {
         let asked = (|| -> Result<String, String> {
             let bound = ask()?;
             let failed = ask()?;
+            let again = ask()?;
             Ok(format!(
-                "the sockets bound: {bound}\nthe making failed: {failed}\n"
+                "the sockets bound: {bound}\nthe making failed: {failed}\nand again: {again}\n"
             ))
         })();
         let _ = answer.send(asked);
@@ -91,12 +82,12 @@ async fn hands_the_sockets_over() -> Result<(), Box<dyn Error>> {
     let served = spawn(serve(listener, make));
     let outcomes = answered.await??;
     served.abort();
-    assert_snapshot!(format!("mode {mode:o}\n{outcomes}logged:\n{}", logged.text()?), @"
-    mode 660
-    the sockets bound: version 1: first SocketType(2), listening false; second SocketType(1), listening true
+    assert_snapshot!(format!("{outcomes}logged:\n{}", logged.text()?), @"
+    the sockets bound: first SocketType(2), listening false; second SocketType(1), listening true
     the making failed: refused: pamird closed the connection without the sockets
+    and again: refused: pamird closed the connection without the sockets
     logged:
-     WARN pamir_worker::resolver: the resolver's sockets could not be bound: the netwall is not there
+     WARN pamir_worker::resolver: the resolver's sockets could not be bound: the netwall is not there held=0
     ");
     Ok(())
 }

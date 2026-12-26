@@ -14,8 +14,8 @@ import "pamir/records/shared/status.proto";
 // The service that a worker serves to the control role.
 service WorkerService {
   // Returns the worker's versions and what its host has. The control role
-  // calls it first, and goes no further with a worker whose revision of the
-  // worker API differs from its own.
+  // calls it first, and goes no further with a worker whose schema of this API
+  // differs from its own.
   rpc GetWorker(GetWorkerRequest) returns (GetWorkerResponse);
   // Keeps a worker in step with the control role, on one stream in each
   // direction that stays open while the two are connected. The control role
@@ -31,16 +31,18 @@ service WorkerService {
 message GetWorkerRequest {
   // The release of pamird that the control role is.
   string release = 1;
-  // The revision of the worker API that the control role uses.
-  uint32 revision = 2;
+  // The SHA-256 hash of the schema of this API that the control role was built
+  // with, 32 bytes.
+  bytes schema_hash = 2;
 }
 
 // The response to `GetWorker`.
 message GetWorkerResponse {
   // The release of pamird that the worker is.
   string release = 1;
-  // The revision of the worker API that the worker uses.
-  uint32 revision = 2;
+  // The SHA-256 hash of the schema of this API that the worker was built with,
+  // 32 bytes.
+  bytes schema_hash = 2;
   // The number of migrations that the worker's store has had. It is the
   // version of every record the worker sends.
   uint32 records_version = 3;

@@ -1,7 +1,8 @@
 //! The largest records that `pamir_records::limits` allows, and what is
 //! worked out from them. Every struct is written out whole, with no
 //! `..Default::default()`, so a field added to the schema stops this test
-//! compiling until it is given its largest value here. Whether the field
+//! compiling until it is given its largest value here. [`most_filled_spec`] is
+//! the exception, since it leaves unset what Pamir fills in. Whether the field
 //! needs a limit is for its author to decide, in `pamir_records::limits`.
 
 use std::{
@@ -12,19 +13,22 @@ use std::{
 };
 
 use insta::assert_snapshot;
+use pamir_grpc_transport::LARGEST_MESSAGE;
+use pamir_identifiers::RunNumber;
 use pamir_records::{
     control::{
         check_spec, fill_namespace_config, fill_spec, fill_worker_config,
         schema::{Namespace, RegistryKey, RegistryLimits, TenantLimits},
     },
-    files::{netwall::netwall_config, registry, relay},
     limits::{
         CALLER_LABELS, CALLERS, CONTAINERS, DENIED_DESTINATIONS, DURATION_SECONDS,
         END_MESSAGE_BYTES, EXEC_BYTES, EXEC_STRING_BYTES, HOST_ID, HOST_PATH_PREFIXES, LABEL_BYTES,
-        LABELS, NAME_BYTES, NAMES, OPENINGS, PATH_BYTES, POD_ID, PUBLISHED_PORTS,
+        LABELS, MOUNTS, NAME_BYTES, NAMES, OPENINGS, PATH_BYTES, POD_ID, PUBLISHED_PORTS,
         REGISTRY_KEY_BYTES, REGISTRY_KEY_ID_BYTES, REGISTRY_KEYS, RESOLVERS, SOCKETS, SPEC_BYTES,
         check_namespace_limits, check_spec_limits, check_worker_config_limits,
     },
+    messages::{registry, relay},
+    netwall::netwall_config,
     shared::schema::{
         AddressPair, Caller, Container, ContainerUser, DesiredState, FileLimit, HostPath, LabelSet,
         Listener, Manager, Mount, MountPropagation, NamespaceConfig, NamespaceStatus, NetworkMode,
@@ -34,18 +38,11 @@ use pamir_records::{
         caller, listener, mount, opening, published_port, upstream,
     },
 };
-use pamir_state_files::{
-    WriteError,
-    registry::Namespace as RegistryNamespace,
-    relay::{Machine, Namespace as RelayNamespace, Pod as RelayPod},
-    status::{Machine as MachineStatus, MachineDigest, Reason, Unbound},
-};
-use pamir_worker_api::{
-    LARGEST_MESSAGE,
-    schema::{
-        DesiredPod, ListPodRunsResponse, SyncRequest, SyncResponse, list_pod_runs_response,
-        sync_request, sync_response,
-    },
+use pamir_registry_api::schema as registry_schema;
+use pamir_relay_api::{MachineAnswer, Reason, RunStatus, Status, Unbound, schema as relay_schema};
+use pamir_worker_api::schema::{
+    DesiredPod, ListPodRunsResponse, SyncRequest, SyncResponse, list_pod_runs_response,
+    sync_request, sync_response,
 };
 use prost::Message;
 use prost_types::{Duration, Timestamp};
@@ -78,8 +75,7 @@ const LONGEST: Duration = Duration {
     nanos: 999_999_999,
 };
 
-/// Labels at their limits, the `number`th set of `count`. A label's text
-/// holds no character that JSON escapes, so the longest is any.
+/// Labels at their limits, the `number`th set of `count`.
 fn labels(count: usize, number: usize) -> HashMap<String, String> {
     (0..count)
         .map(|label| {
@@ -111,7 +107,7 @@ fn pod_listener() -> PodListener {
     }
 }
 
-/// A container whose name, which reaches the relay's pod file and a run's
+/// A container whose name, which reaches what the relay is told and a run's
 /// status, is at its limit. Its text that reaches neither, its image, its
 /// working directory, and its mounts, only fills the spec, as the
 /// environment does, so only the first container's is at its limit.
@@ -157,7 +153,7 @@ fn container(number: usize) -> Container {
     }
 }
 
-/// The largest spec: every field that reaches the relay's pod file or a
+/// The largest spec: every field that reaches what the relay is told or a
 /// run's status at its limit, and environment entries of the longest string
 /// that exec takes filling it to [`SPEC_BYTES`].
 fn largest_spec() -> PodSpec {
@@ -212,6 +208,57 @@ fn largest_spec() -> PodSpec {
             break;
         }
         spec = grown;
+    }
+    spec
+}
+
+/// The spec that grows the most when it is filled in: at [`SPEC_BYTES`] as its
+/// caller sent it, with every field unset that Pamir fills in, on as many
+/// upstreams, containers, and host path mounts as the limits allow.
+fn most_filled_spec() -> PodSpec {
+    let mut spec = PodSpec {
+        runtime: "runsc".to_owned(),
+        restart: RestartPolicy::Never.into(),
+        upstreams: (0..SOCKETS)
+            .map(|number| Upstream {
+                name: numbered(29, 'u', number),
+                to: Some(upstream::To::PodListener(pod_listener())),
+                file: None,
+            })
+            .collect(),
+        containers: (0..CONTAINERS)
+            .map(|number| Container {
+                name: numbered(63, 'c', number),
+                image: format!("sha256:{}", text(64, 'a')),
+                mounts: (0..MOUNTS)
+                    .map(|mount| Mount {
+                        destination: format!("/m{mount}"),
+                        read_only: false,
+                        source: Some(mount::Source::HostPath(HostPath {
+                            path: "/h".to_owned(),
+                            propagation: MountPropagation::Unspecified.into(),
+                        })),
+                    })
+                    .collect(),
+                ..Container::default()
+            })
+            .collect(),
+        host_users: true,
+        ..PodSpec::default()
+    };
+    // What room is left goes to environment entries, the last one short.
+    for number in 0.. {
+        let key = format!("E{number:05}");
+        let room = SPEC_BYTES - spec.encoded_len();
+        let length = room
+            .saturating_sub(key.len() + 16)
+            .min(EXEC_STRING_BYTES - key.len() - 1);
+        if length == 0 {
+            break;
+        }
+        spec.containers[number / (EXEC_BYTES / EXEC_STRING_BYTES)]
+            .environment
+            .insert(key, text(length, 'e'));
     }
     spec
 }
@@ -312,9 +359,7 @@ fn largest_namespace() -> Namespace {
         registry_keys: (0..REGISTRY_KEYS)
             .map(|number| RegistryKey {
                 id: numbered(REGISTRY_KEY_ID_BYTES, 'k', number),
-                // JSON writes a line break in two bytes, as it does `"` and
-                // `\`, the other characters of a key that it escapes.
-                public_key: text(REGISTRY_KEY_BYTES, '\n'),
+                public_key: text(REGISTRY_KEY_BYTES, 'p'),
             })
             .collect(),
         registry_limits: Some(RegistryLimits {
@@ -367,18 +412,9 @@ fn largest_worker_config() -> WorkerConfig {
     }
 }
 
-/// The length of a file written, or of one too long to be written.
-fn length(written: Result<Vec<u8>, WriteError>) -> Result<usize, WriteError> {
-    match written {
-        Ok(bytes) => Ok(bytes.len()),
-        Err(WriteError::Length { length, .. }) => Ok(length),
-        Err(error) => Err(error),
-    }
-}
-
 /// The largest records the limits allow, each checked against the limits as
-/// the control role checks them, and each file and message worked out from
-/// them, beside its cap. A file past its length fails to be written.
+/// the control role checks them, and each message of the three APIs worked out
+/// from them, beside its cap, the relay's answers among them.
 #[test]
 fn the_largest_records_fit() -> Result<(), Box<dyn Error>> {
     let mut seen = String::new();
@@ -391,42 +427,45 @@ fn the_largest_records_fit() -> Result<(), Box<dyn Error>> {
     let spec = largest_spec();
     check_spec_limits(&spec)?;
     check_spec(&spec, Manager::Operator, &namespace)?;
+    let grown = most_filled_spec();
+    check_spec_limits(&grown)?;
+    check_spec(&grown, Manager::Operator, &namespace)?;
+    let grown = fill_spec(&grown, &namespace);
     let worker_config = largest_worker_config();
     check_worker_config_limits(&worker_config)?;
 
     let filled = fill_spec(&spec, &namespace);
     let pod = largest_pod();
     let run = largest_run(&filled);
-    size(
-        "the relay's pod file",
-        length(relay::pod_file(&pod, &run, &filled, "100.127.0.0/16")?.write())?,
-        RelayPod::MAXIMUM_LENGTH,
-    )?;
     let config = fill_namespace_config(&namespace.namespace_config.clone().unwrap_or_default());
-    size(
-        "the relay's namespace file",
-        length(relay::namespace_file(&config)?.write())?,
-        RelayNamespace::MAXIMUM_LENGTH,
-    )?;
-    size(
-        "the registry's namespace file",
-        length(registry::namespace_file(&namespace)?.write())?,
-        RegistryNamespace::MAXIMUM_LENGTH,
-    )?;
     let worker = fill_worker_config(&worker_config);
-    let machine = relay::machine_file(&worker)?;
-    let machine_bytes = machine.write();
-    size(
-        "the relay's machine file",
-        length(machine_bytes.clone())?,
-        Machine::MAXIMUM_LENGTH,
-    )?;
-    // `"` is the character of a reason that JSON escapes, into two bytes.
-    let reason = Reason::new(text(Reason::MAXIMUM_LENGTH, '"'))?;
-    let answer = MachineStatus::new(
-        MachineDigest::of(&machine_bytes?),
+    let machine = relay::machine(&worker)?;
+    for (what, statement) in [
+        (
+            "the relay told of a pod",
+            relay_schema::sync_request::Statement::Pod(
+                (&relay::pod(&pod, &run, &filled, "100.127.0.0/16")?).into(),
+            ),
+        ),
+        (
+            "the relay told of a namespace",
+            relay_schema::sync_request::Statement::Namespace((&relay::namespace(&config)?).into()),
+        ),
+        (
+            "the relay told of the machine",
+            relay_schema::sync_request::Statement::Machine((&machine).into()),
+        ),
+    ] {
+        let message = relay_schema::SyncRequest {
+            statement: Some(statement),
+        };
+        size(what, message.encoded_len(), LARGEST_MESSAGE)?;
+    }
+    let reason = Reason::new(text(Reason::MAXIMUM_LENGTH, 'r'))?;
+    let answer = MachineAnswer::new(
+        &machine,
         machine
-            .host_ports()
+            .published_ports()
             .iter()
             .map(|port| Unbound {
                 address: port.address,
@@ -435,11 +474,50 @@ fn the_largest_records_fit() -> Result<(), Box<dyn Error>> {
             })
             .collect(),
     )?;
-    size(
-        "the relay's answer to the machine file",
-        length(answer.write())?,
-        MachineStatus::MAXIMUM_LENGTH,
-    )?;
+    let status = RunStatus {
+        run: RunNumber::new(u64::MAX),
+        status: Status::Failed(reason),
+    };
+    for (what, statement) in [
+        (
+            "the relay's answer to the machine",
+            relay_schema::sync_response::Statement::MachineStatus((&answer).into()),
+        ),
+        (
+            "the relay's status of a run",
+            relay_schema::sync_response::Statement::RunStatus((&status).into()),
+        ),
+    ] {
+        let message = relay_schema::SyncResponse {
+            statement: Some(statement),
+        };
+        size(what, message.encoded_len(), LARGEST_MESSAGE)?;
+    }
+    let path = path(4095, 0);
+    for (what, statement) in [
+        (
+            "the registry told of a namespace",
+            registry_schema::sync_request::Statement::Namespace(
+                (&registry::namespace(&namespace)?).into(),
+            ),
+        ),
+        (
+            "the registry told of the machine",
+            registry_schema::sync_request::Statement::Machine(
+                (&pamir_registry_api::Machine {
+                    reserve_bytes: u64::MAX,
+                    content_directory: path.parse()?,
+                    snapshots_directory: path.parse()?,
+                })
+                    .into(),
+            ),
+        ),
+    ] {
+        let message = registry_schema::SyncRequest {
+            statement: Some(statement),
+        };
+        size(what, message.encoded_len(), LARGEST_MESSAGE)?;
+    }
     netwall_config(&worker)?;
 
     for (what, request) in [
@@ -448,6 +526,13 @@ fn the_largest_records_fit() -> Result<(), Box<dyn Error>> {
             sync_request::Statement::DesiredPod(DesiredPod {
                 pod: Some(pod.clone()),
                 spec: Some(filled.clone()),
+            }),
+        ),
+        (
+            "a desired pod whose spec grew the most",
+            sync_request::Statement::DesiredPod(DesiredPod {
+                pod: Some(pod.clone()),
+                spec: Some(grown.clone()),
             }),
         ),
         (
@@ -482,6 +567,7 @@ fn the_largest_records_fit() -> Result<(), Box<dyn Error>> {
             sync_response::Statement::WorkerStatus(WorkerStatus {
                 generation: u64::MAX,
                 problems: vec![text(END_MESSAGE_BYTES, 'q'); 2],
+                ports_answered: true,
                 unbound_ports: (0..PUBLISHED_PORTS)
                     .map(|_| UnboundPort {
                         address: "255.255.255.254".to_owned(),
@@ -512,6 +598,10 @@ fn the_largest_records_fit() -> Result<(), Box<dyn Error>> {
             "a kept spec",
             list_pod_runs_response::Record::PodSpec(filled),
         ),
+        (
+            "a kept spec that grew the most",
+            list_pod_runs_response::Record::PodSpec(grown),
+        ),
         ("a kept run", list_pod_runs_response::Record::PodRun(run)),
     ] {
         let message = ListPodRunsResponse {
@@ -520,19 +610,23 @@ fn the_largest_records_fit() -> Result<(), Box<dyn Error>> {
         size(what, message.encoded_len(), LARGEST_MESSAGE)?;
     }
     assert_snapshot!(seen, @"
-    the relay's pod file: 896941 of 1048576 bytes, fits
-    the relay's namespace file: 604051 of 1048576 bytes, fits
-    the registry's namespace file: 534186 of 1048576 bytes, fits
-    the relay's machine file: 319803 of 1048576 bytes, fits
-    the relay's answer to the machine file: 2188421 of 4194304 bytes, fits
-    a desired pod: 4086111 of 16777216 bytes, fits
-    a namespace's config: 4613927 of 16777216 bytes, fits
-    the worker's config: 1193330 of 16777216 bytes, fits
-    a pod's status: 130409 of 16777216 bytes, fits
-    the worker's status: 1084437 of 16777216 bytes, fits
-    a namespace's status: 8321 of 16777216 bytes, fits
-    a kept spec: 4085867 of 16777216 bytes, fits
-    a kept run: 126202 of 16777216 bytes, fits
+    the relay told of a pod: 585130 of 5242880 bytes, fits
+    the relay told of a namespace: 417451 of 5242880 bytes, fits
+    the relay told of the machine: 191542 of 5242880 bytes, fits
+    the relay's answer to the machine: 1076228 of 5242880 bytes, fits
+    the relay's status of a run: 1044 of 5242880 bytes, fits
+    the registry told of a namespace: 270766 of 5242880 bytes, fits
+    the registry told of the machine: 8210 of 5242880 bytes, fits
+    a desired pod: 4086111 of 5242880 bytes, fits
+    a desired pod whose spec grew the most: 4479762 of 5242880 bytes, fits
+    a namespace's config: 4613927 of 5242880 bytes, fits
+    the worker's config: 1193330 of 5242880 bytes, fits
+    a pod's status: 130409 of 5242880 bytes, fits
+    the worker's status: 1084439 of 5242880 bytes, fits
+    a namespace's status: 8321 of 5242880 bytes, fits
+    a kept spec: 4085867 of 5242880 bytes, fits
+    a kept spec that grew the most: 4479518 of 5242880 bytes, fits
+    a kept run: 126202 of 5242880 bytes, fits
     ");
     Ok(())
 }

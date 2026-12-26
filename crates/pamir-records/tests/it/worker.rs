@@ -1082,15 +1082,15 @@ fn keeps_the_machine() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// The statuses a worker sends: a pod's, from its records and the engine's
+/// The statuses a worker sends: a pod's, from its records and the pod runner's
 /// wait, with a container that was running when its run ended as exited, and a
 /// namespace's, with its block of host ids and the problems its records show
-/// against the worker's range of host ids, which holds two blocks, so the
-/// third namespace finds none free, and its workload user has the range's
-/// first uid and its last gid. A worker that has applied no range says so. A
-/// run of a pod of a namespace with a problem is stored as ended for want of
-/// ids, and a pod that restarts by itself is due another. A pod that runs as
-/// the host's users maps no ids, and its run starts.
+/// against the worker's range of host ids, which holds two blocks, so the third
+/// namespace finds none free, and its workload user has the range's first uid
+/// and its last gid. A worker that has applied no range says so. A run of a pod
+/// of a namespace with a problem is stored as ended for want of ids, and a pod
+/// that restarts by itself is due another. A pod that runs as the host's users
+/// maps no ids, and its run starts.
 #[test]
 fn says_how_things_are() -> Result<(), Box<dyn Error>> {
     let mut state = WorkerState::default();
@@ -1419,13 +1419,13 @@ fn keeps_runs_for_their_time() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// The worker keeps what its records still need, and refuses what the engine or
-/// the control role asks for too early or too late. An older statement that
-/// asks for a stop is not taken, nor a pod that is being removed, nor a spec
-/// that the pod does not name. A removal is not finished for a pod that is
-/// not being removed, or while an ended run holds a pair of addresses, and a
-/// block of addresses in use is not given up. A run's removal keeps the spec
-/// that the pod names now, and one that another run ran.
+/// The worker keeps what its records still need, and refuses what the pod
+/// runner or the control role asks for too early or too late. An older
+/// statement that asks for a stop is not taken, nor a pod that is being
+/// removed, nor a spec that the pod does not name. A removal is not finished
+/// for a pod that is not being removed, or while an ended run holds a pair of
+/// addresses, and a block of addresses in use is not given up. A run's removal
+/// keeps the spec that the pod names now, and one that another run ran.
 #[test]
 fn keeps_what_its_records_need() -> Result<(), Box<dyn Error>> {
     let mut state = WorkerState::default();

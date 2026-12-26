@@ -10,15 +10,21 @@
 //! before, so the changes share commits.
 
 use std::{
-    collections::BTreeMap,
     error::Error,
     fmt::{self, Display, Formatter},
+    io,
+    ops::ControlFlow,
+    path::PathBuf,
     pin::pin,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use pamir_database::{Changes, Database, NotStored, Outcome, Role, answers, follow};
+use pamir_grpc_transport::{
+    Connection, outbox,
+    sync::{Behind, ListError, STREAM_BUFFER, Sending, Told, full_list},
+};
 use pamir_records::{
     control::{
         AllStatuses, Configuration, Control, ControlChange, ControlEffect, ControlRefusal,
@@ -32,8 +38,7 @@ use pamir_records::{
 };
 use pamir_service_lifecycle::{Backoff, Clock};
 use pamir_worker_api::{
-    Connection, REVISION,
-    outbox::{self, Outbox},
+    SCHEMA_HASH,
     schema::{
         Complete, DesiredPod, GetWorkerRequest, NamespaceRemoved, PodRemoved, SyncRequest,
         SyncResponse, sync_request, sync_response, worker_service_client::WorkerServiceClient,
@@ -53,43 +58,43 @@ use tokio_stream::wrappers::ReceiverStream;
 use tonic::{Status, Streaming};
 use tracing::warn;
 
-use crate::files::{
-    Places, Store, reconcile_namespace_directories, write_registry_machine,
-    write_registry_namespaces,
+use crate::{
+    directories::{Places, reconcile_namespace_directories},
+    registry::RegistryEnd,
 };
 
-/// The first wait before the control role writes its files again, after a
-/// write failed.
-const FIRST_FILES_WAIT: Duration = Duration::from_secs(1);
+/// The first wait before the control role makes the namespaces' directories
+/// again, after one failed.
+const FIRST_DIRECTORIES_WAIT: Duration = Duration::from_secs(1);
 
-/// The longest wait before the control role writes its files again.
-const LONGEST_FILES_WAIT: Duration = Duration::from_secs(60);
+/// The longest wait before the control role makes the namespaces' directories
+/// again.
+const LONGEST_DIRECTORIES_WAIT: Duration = Duration::from_secs(60);
 
 /// The events a watcher may fall behind by before it misses some.
 const WATCHED: usize = 1024;
 
-/// The control role: its records, the worker it keeps in step, and the
-/// files it keeps beside them.
+/// The control role: its records, the worker and the registry it keeps in
+/// step, and the directories it keeps beside them.
 #[derive(Clone)]
 pub struct ControlRole {
-    shared: Arc<Shared>,
+    pub(crate) shared: Arc<Shared>,
 }
 
-struct Shared {
+pub(crate) struct Shared {
     changes: Changes<ControlRole>,
     clock: Clock,
-    places: Places,
-    release: String,
-    /// Where the worker says containerd keeps its store.
-    store: Mutex<Option<Store>>,
-    /// The stream to the worker, while one is open.
-    worker: Mutex<Option<Arc<Outbox<Item>>>>,
+    pub(crate) places: Places,
+    pub(crate) release: String,
+    pub(crate) registry: RegistryEnd,
+    /// Where the changes for the worker are queued, on the stream that is open.
+    worker: Sending<Item>,
     /// Whether everything the worker should hold is on its way to it.
     in_step: watch::Sender<bool>,
     watchers: broadcast::Sender<ControlEffect>,
-    /// Told when a write of the control role's files failed, for the task
-    /// that writes them again.
-    files_failed: Notify,
+    /// Told when a namespace's socket directory could not be made, for the task
+    /// that tries again.
+    directories_failed: Notify,
 }
 
 /// The reason the sync stream with a worker ended.
@@ -97,8 +102,12 @@ struct Shared {
 pub enum SyncError {
     /// A call failed, or the stream broke.
     Call(Status),
-    /// The worker speaks another revision of the worker API.
-    Revision { worker: u32 },
+    /// The worker was built with another schema of the worker API.
+    Schema { release: String },
+    /// The socket that the registry dials could not be bound.
+    RegistrySocket { path: PathBuf, error: io::Error },
+    /// The worker left too much of what it is told unread.
+    Behind(Behind),
     /// The worker's statuses ended before their `Complete`, so none of them
     /// was taken.
     Cut,
@@ -110,11 +119,19 @@ impl Display for SyncError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         match self {
             SyncError::Call(status) => write!(formatter, "the worker API failed: {status}"),
-            SyncError::Revision { worker } => write!(
+            SyncError::Schema { release } => write!(
                 formatter,
-                "the worker speaks revision {worker} of the worker API, and this pamird \
-                 {REVISION}"
+                "the worker, of release {release:?}, was built with another schema of the worker \
+                 API than this pamird"
             ),
+            SyncError::RegistrySocket { path, error } => {
+                write!(
+                    formatter,
+                    "`{}` could not be bound: {error}",
+                    path.display()
+                )
+            }
+            SyncError::Behind(behind) => Display::fmt(behind, formatter),
             SyncError::Cut => formatter.write_str("the worker's statuses were cut short"),
             SyncError::NotStored(not_stored) => write!(
                 formatter,
@@ -132,9 +149,20 @@ impl From<Status> for SyncError {
     }
 }
 
-/// How many messages a stream to the worker holds before a reader that falls
-/// behind takes them. The rest waits in the outbox.
-const STREAM_BUFFER: usize = 16;
+impl From<Behind> for SyncError {
+    fn from(behind: Behind) -> SyncError {
+        SyncError::Behind(behind)
+    }
+}
+
+impl From<ListError> for SyncError {
+    fn from(error: ListError) -> SyncError {
+        match error {
+            ListError::Call(status) => SyncError::Call(status),
+            ListError::Cut => SyncError::Cut,
+        }
+    }
+}
 
 /// One thing the control role says to a worker, built from the latest records
 /// when it is sent.
@@ -176,57 +204,100 @@ fn item(effect: &ControlEffect) -> Option<Item> {
     }
 }
 
-/// The configs a stream has told its worker, by their generations.
-#[derive(Default)]
-struct Told {
-    /// The generation of the worker's config, 0 for the defaults.
-    worker_config: Option<u64>,
-    /// The generation of each namespace's config, by the namespace.
-    namespace_configs: BTreeMap<String, u64>,
+/// Everything the worker should hold, in the order it is sent, and then each
+/// removal that it has not yet answered.
+fn full_sync(state: &ControlState) -> Vec<Item> {
+    // The worker's config is said also where the records hold none, as the
+    // defaults, so a worker never keeps a config that no one asked of these
+    // records.
+    let mut list = vec![Item::WorkerConfig];
+    for (name, namespace) in state.namespaces() {
+        if namespace.namespace_config.is_some() {
+            list.push(Item::NamespaceConfig(name.clone()));
+        }
+    }
+    list.extend(
+        desired_pods(state)
+            .into_iter()
+            .map(|desired| Item::Pod(desired.pod.id)),
+    );
+    list.push(Item::Complete);
+    list.extend(removing_pods(state).map(|pod_id| Item::PodRemoved(pod_id.to_owned())));
+    list
 }
 
-impl Told {
-    /// The worker's config, with the defaults where the records hold none.
-    fn worker_config(&mut self, state: &ControlState) -> sync_request::Statement {
-        let config = state.worker_config().cloned().unwrap_or_default();
-        self.worker_config = Some(config.generation);
-        sync_request::Statement::WorkerConfig(fill_worker_config(&config))
-    }
-
-    /// The config of `namespace`, or nothing where the namespace is gone.
-    fn namespace_config(
-        &mut self,
-        state: &ControlState,
-        namespace: &str,
-    ) -> Option<sync_request::Statement> {
-        let config = state.namespace(namespace)?.namespace_config.as_ref()?;
-        self.namespace_configs
-            .insert(namespace.to_owned(), config.generation);
-        Some(sync_request::Statement::NamespaceConfig(
-            fill_namespace_config(config),
-        ))
-    }
-
-    /// The configs a pod of `namespace` runs under that the worker was not
-    /// told as the records hold them now.
-    fn untold(&mut self, state: &ControlState, namespace: &str) -> Vec<sync_request::Statement> {
-        let mut untold = Vec::new();
-        let generation = state.worker_config().map_or(0, |config| config.generation);
-        if self.worker_config != Some(generation) {
-            untold.push(self.worker_config(state));
-        }
-        let held = state
-            .namespace(namespace)
-            .and_then(|namespace| namespace.namespace_config.as_ref())
-            .map(|config| config.generation);
-        if self.namespace_configs.get(namespace).copied() != held {
-            untold.extend(self.namespace_config(state, namespace));
-        }
-        untold
+/// The configs that what an item names runs under.
+fn needs(state: &ControlState, item: &Item) -> Vec<Item> {
+    match item {
+        Item::Pod(pod_id) => state
+            .pod_by_id(pod_id)
+            .map(|pod| {
+                vec![
+                    Item::WorkerConfig,
+                    Item::NamespaceConfig(pod.namespace.clone()),
+                ]
+            })
+            .unwrap_or_default(),
+        Item::WorkerConfig
+        | Item::NamespaceConfig(_)
+        | Item::Complete
+        | Item::NamespaceRemoved(_)
+        | Item::PodRemoved(_) => Vec::new(),
     }
 }
 
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+/// The generation of the config that an item sends, from the latest records: 0
+/// for the worker's defaults, and none for an item that sends no config, or
+/// that of a namespace that is gone. A namespace made again under its name
+/// starts at the first generation, but each of its pods is made after it, and
+/// so is queued behind its config.
+fn config_generation(state: &ControlState, item: &Item) -> Option<u64> {
+    match item {
+        Item::WorkerConfig => Some(state.worker_config().map_or(0, |config| config.generation)),
+        Item::NamespaceConfig(namespace) => {
+            let config = state.namespace(namespace)?.namespace_config.as_ref()?;
+            Some(config.generation)
+        }
+        Item::Pod(_) | Item::Complete | Item::NamespaceRemoved(_) | Item::PodRemoved(_) => None,
+    }
+}
+
+/// The statement an item sends the worker: none where what it names is gone, or
+/// where a namespace removed is there again.
+fn statement(state: &ControlState, item: &Item) -> Option<sync_request::Statement> {
+    Some(match item {
+        Item::WorkerConfig => {
+            // The defaults, where the records hold none.
+            let config = state.worker_config().cloned().unwrap_or_default();
+            sync_request::Statement::WorkerConfig(fill_worker_config(&config))
+        }
+        Item::NamespaceConfig(namespace) => {
+            let config = state.namespace(namespace)?.namespace_config.as_ref()?;
+            sync_request::Statement::NamespaceConfig(fill_namespace_config(config))
+        }
+        Item::Pod(pod_id) => {
+            let desired = desired_pod(state, pod_id)?;
+            sync_request::Statement::DesiredPod(DesiredPod {
+                pod: Some(desired.pod),
+                spec: desired.spec,
+            })
+        }
+        Item::Complete => sync_request::Statement::Complete(Complete {}),
+        Item::NamespaceRemoved(namespace) => {
+            if state.namespace(namespace).is_some() {
+                return None;
+            }
+            sync_request::Statement::NamespaceRemoved(NamespaceRemoved {
+                namespace: namespace.clone(),
+            })
+        }
+        Item::PodRemoved(pod_id) => sync_request::Statement::PodRemoved(PodRemoved {
+            pod_id: pod_id.clone(),
+        }),
+    })
+}
+
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -261,8 +332,8 @@ impl Role for ControlRole {
 }
 
 impl ControlRole {
-    /// The control role over its open store, which writes its files in
-    /// `places`. It spawns the task that acts on each change.
+    /// The control role over its open store, which keeps `places`. It spawns
+    /// the task that acts on each change.
     pub fn new(
         database: Database<Control>,
         clock: Clock,
@@ -276,11 +347,11 @@ impl ControlRole {
                 clock,
                 places,
                 release,
-                store: Mutex::new(None),
-                worker: Mutex::new(None),
+                registry: RegistryEnd::default(),
+                worker: Sending::new(),
                 in_step: watch::Sender::new(false),
                 watchers,
-                files_failed: Notify::new(),
+                directories_failed: Notify::new(),
             }),
         }
     }
@@ -376,60 +447,42 @@ impl ControlRole {
             .await)
     }
 
-    /// Writes the registry's files and the namespaces' socket directories
-    /// from the records, as pamird's start does and each config change. They
-    /// are written on the loop, since they are a few small files on `/run`,
-    /// which is in memory, and no write there waits on a disk. A write that
-    /// fails is logged, and [`ControlRole::keep_files`] writes them all again
-    /// after a wait.
-    pub fn write_config_files(&self) {
-        if !self.write_files() {
-            self.shared.files_failed.notify_one();
+    /// Makes the namespaces' socket directories from the records, as pamird's
+    /// start does and each config change, and then tells the registry of each
+    /// namespace, which it serves in the namespace's directory. The directories
+    /// are made on the loop, since they are on `/run`, which is in memory, and
+    /// nothing there waits on a disk. A failure is logged, and
+    /// [`ControlRole::keep_directories`] tries them all again after a wait.
+    pub fn make_directories(&self) {
+        if !self.try_directories() {
+            self.shared.directories_failed.notify_one();
         }
+        self.tell_registry();
     }
 
-    /// Writes the control role's files from the records, and says whether
-    /// all of them were written.
-    fn write_files(&self) -> bool {
+    /// Makes the namespaces' socket directories, and says whether all of them
+    /// are as the records have them.
+    fn try_directories(&self) -> bool {
         let snapshot = self.database().snapshot();
-        let state = snapshot.state();
-        let mut written = true;
-        if let Err(error) = reconcile_namespace_directories(&self.shared.places, state) {
+        let made = reconcile_namespace_directories(&self.shared.places, snapshot.state());
+        if let Err(error) = &made {
             warn!("a namespace's socket directory is not as the config has it: {error}");
-            written = false;
         }
-        if let Err(error) = write_registry_namespaces(&self.shared.places, state) {
-            warn!("a namespace's file for the registry is not written: {error}");
-            written = false;
-        }
-        if let Some(store) = lock(&self.shared.store).clone()
-            && !store.content_directory.is_empty()
-        {
-            let reserve = state
-                .worker_config()
-                .map(fill_worker_config)
-                .unwrap_or_else(|| fill_worker_config(&Default::default()))
-                .store_reserve_bytes
-                .unwrap_or_default();
-            if let Err(error) = write_registry_machine(&self.shared.places, reserve, &store) {
-                warn!("the registry's machine file is not written: {error}");
-                written = false;
-            }
-        }
-        written
+        made.is_ok()
     }
 
-    /// Writes the control role's files again after a write of them failed,
-    /// until all of them are written: after a second, then twice the wait
-    /// before, up to a minute. The registry reads them, so a failure is not
-    /// left until the next config change.
-    pub async fn keep_files(self) {
+    /// Makes the namespaces' socket directories again after one failed, until
+    /// all of them are made: after a second, then twice the wait before, up to
+    /// a minute. The registry is then told of each namespace again, since it
+    /// serves none whose directory is missing.
+    pub async fn keep_directories(self) {
         loop {
-            self.shared.files_failed.notified().await;
-            let mut backoff = Backoff::new(FIRST_FILES_WAIT, LONGEST_FILES_WAIT);
+            self.shared.directories_failed.notified().await;
+            let mut backoff = Backoff::new(FIRST_DIRECTORIES_WAIT, LONGEST_DIRECTORIES_WAIT);
             loop {
                 sleep(backoff.failed()).await;
-                if self.write_files() {
+                if self.try_directories() {
+                    self.tell_registry();
                     break;
                 }
             }
@@ -439,8 +492,9 @@ impl ControlRole {
     /// Acts on one effect of a stored change.
     fn act_on(&self, effect: &ControlEffect) {
         if let ControlEffect::ConfigChanged = effect {
-            self.write_config_files();
+            self.make_directories();
         }
+        self.act_for_registry(effect);
         if let Some(item) = item(effect) {
             self.send(item);
         }
@@ -457,68 +511,10 @@ impl ControlRole {
         let _ = self.shared.watchers.send(effect.clone());
     }
 
-    /// The statements an item sends the worker, from the latest records: none
-    /// where what it names is gone, or where a namespace removed is there
-    /// again. A pod may be built from records newer than a config still
-    /// queued behind it, so the configs it runs under go ahead of it where the
-    /// stream has not `told` them.
-    fn statements(&self, item: Item, told: &mut Told) -> Vec<sync_request::Statement> {
-        let snapshot = self.database().snapshot();
-        let state = snapshot.state();
-        match item {
-            Item::WorkerConfig => vec![told.worker_config(state)],
-            Item::NamespaceConfig(namespace) => told
-                .namespace_config(state, &namespace)
-                .into_iter()
-                .collect(),
-            Item::Pod(pod_id) => {
-                let Some(desired) = desired_pod(state, &pod_id) else {
-                    return Vec::new();
-                };
-                let mut statements = told.untold(state, &desired.pod.namespace);
-                statements.push(sync_request::Statement::DesiredPod(DesiredPod {
-                    pod: Some(desired.pod),
-                    spec: desired.spec,
-                }));
-                statements
-            }
-            Item::Complete => vec![sync_request::Statement::Complete(Complete {})],
-            Item::NamespaceRemoved(namespace) => {
-                if state.namespace(&namespace).is_some() {
-                    return Vec::new();
-                }
-                vec![sync_request::Statement::NamespaceRemoved(
-                    NamespaceRemoved { namespace },
-                )]
-            }
-            Item::PodRemoved(pod_id) => {
-                vec![sync_request::Statement::PodRemoved(PodRemoved { pod_id })]
-            }
-        }
-    }
-
     /// Queues an item for the worker, while a stream is open. A worker that
     /// is not connected is told everything at the next full sync.
     fn send(&self, item: Item) {
-        if let Some(outbox) = lock(&self.shared.worker).as_ref() {
-            outbox.push(item);
-        }
-    }
-
-    /// Sends what the outbox holds, each item as the latest records give it,
-    /// until the worker's end of the stream is gone.
-    async fn deliver(&self, outbox: &Outbox<Item>, requests: mpsc::Sender<SyncRequest>) {
-        let mut told = Told::default();
-        while let Some(Ok(item)) = outbox.next().await {
-            for statement in self.statements(item, &mut told) {
-                let request = SyncRequest {
-                    statement: Some(statement),
-                };
-                if requests.send(request).await.is_err() {
-                    return;
-                }
-            }
-        }
+        self.shared.worker.push(item);
     }
 
     /// Runs the sync stream with a worker: asks what it is, takes the status of
@@ -530,48 +526,29 @@ impl ControlRole {
         let worker = client
             .get_worker(GetWorkerRequest {
                 release: self.shared.release.clone(),
-                revision: REVISION,
+                schema_hash: SCHEMA_HASH.to_vec(),
             })
             .await?
             .into_inner();
-        if worker.revision != REVISION {
-            return Err(SyncError::Revision {
-                worker: worker.revision,
+        if worker.schema_hash != SCHEMA_HASH {
+            return Err(SyncError::Schema {
+                release: worker.release,
             });
         }
-        *lock(&self.shared.store) = Some(Store {
-            content_directory: worker.content_directory,
-            snapshots_directory: worker.snapshots_directory,
-        });
-        self.write_config_files();
-        let outbox = Arc::new(Outbox::new());
+        self.hold_store(&worker.content_directory, &worker.snapshots_directory)
+            .map_err(|error| SyncError::RegistrySocket {
+                path: self.shared.places.registry_socket.clone(),
+                error,
+            })?;
         let (requests, outgoing) = mpsc::channel(STREAM_BUFFER);
         let mut incoming = client
             .sync(ReceiverStream::new(outgoing))
             .await?
             .into_inner();
-        let mut keeping = pin!(self.keep_in_step(&mut incoming, &outbox));
-        // The stream ends with what keeps the worker in step. A delivery that
-        // ends first found the stream gone, which the keeping sees too.
-        let ended = select! {
-            ended = &mut keeping => ended,
-            () = self.deliver(&outbox, requests) => keeping.await,
-        };
-        *lock(&self.shared.worker) = None;
-        self.shared.in_step.send_replace(false);
-        ended
-    }
-
-    /// Takes all of the worker's statuses as one change, sends everything the
-    /// worker should hold, and then keeps the worker in step until the stream
-    /// ends. A change that is not stored ends the sync stream, and the resync
-    /// after it says everything again.
-    async fn keep_in_step(
-        &self,
-        incoming: &mut Streaming<SyncResponse>,
-        outbox: &Arc<Outbox<Item>>,
-    ) -> Result<(), SyncError> {
-        let statuses = self.all_statuses(incoming).await?;
+        // The worker's statuses are taken as one change. A change that is not
+        // stored ends the sync stream, and the resync after it says everything
+        // again.
+        let statuses = self.all_statuses(&mut incoming).await?;
         if let Outcome::NotStored(not_stored) =
             self.hand(ControlChange::TakeAllStatuses(statuses)).await
         {
@@ -580,28 +557,41 @@ impl ControlRole {
         // The list is queued from a snapshot, and each change stored from
         // here on is queued after it, with no wait between, so the worker
         // hears of a pod only after the configs its pod needs.
-        {
+        let outbox = {
+            let snapshot = self.database().snapshot();
+            self.shared.worker.open(full_sync(snapshot.state()))
+        };
+        self.shared.in_step.send_replace(true);
+        // Each item is sent as the latest records give it.
+        let mut told = Told::new();
+        let requests_of = |item: Item| {
             let snapshot = self.database().snapshot();
             let state = snapshot.state();
-            // A full sync says the worker's config too, the defaults where
-            // the records hold none, so a worker never keeps a config that
-            // no one asked of these records.
-            outbox.push(Item::WorkerConfig);
-            for (name, namespace) in state.namespaces() {
-                if namespace.namespace_config.is_some() {
-                    outbox.push(Item::NamespaceConfig(name.clone()));
-                }
+            if let Item::NamespaceRemoved(namespace) = &item {
+                told.forget(&Item::NamespaceConfig(namespace.clone()));
             }
-            for desired in desired_pods(state) {
-                outbox.push(Item::Pod(desired.pod.id));
-            }
-            outbox.push(Item::Complete);
-            for pod_id in removing_pods(state) {
-                outbox.push(Item::PodRemoved(pod_id.to_owned()));
-            }
-            *lock(&self.shared.worker) = Some(Arc::clone(outbox));
-        }
-        self.shared.in_step.send_replace(true);
+            told.statements(
+                item.clone(),
+                needs(state, &item),
+                |config| config_generation(state, config),
+                |item| statement(state, item),
+            )
+            .into_iter()
+            .map(|statement| SyncRequest {
+                statement: Some(statement),
+            })
+        };
+        let ended = outbox
+            .keep(&requests, requests_of, self.take_changes(&mut incoming))
+            .await;
+        drop(outbox);
+        self.shared.in_step.send_replace(false);
+        ended
+    }
+
+    /// Takes each change that the worker says after its list, until the stream
+    /// ends or a change is not stored.
+    async fn take_changes(&self, incoming: &mut Streaming<SyncResponse>) -> Result<(), SyncError> {
         let (steps, answers) = answers();
         let reading = async {
             // The follower ends once the reader drops its end.
@@ -640,11 +630,9 @@ impl ControlRole {
             namespaces: Vec::new(),
             pods: Vec::new(),
         };
-        while let Some(response) = incoming.message().await? {
+        full_list(incoming, |response| {
             match response.statement {
-                Some(sync_response::Statement::Complete(_)) => {
-                    return Ok(statuses);
-                }
+                Some(sync_response::Statement::Complete(_)) => return ControlFlow::Break(()),
                 Some(sync_response::Statement::WorkerStatus(status)) => {
                     statuses.worker = Some(status);
                 }
@@ -656,8 +644,10 @@ impl ControlRole {
                 // statuses.
                 Some(sync_response::Statement::PodGone(_)) | None => {}
             }
-        }
-        Err(SyncError::Cut)
+            ControlFlow::Continue(())
+        })
+        .await?;
+        Ok(statuses)
     }
 
     /// The change of one thing a worker said.

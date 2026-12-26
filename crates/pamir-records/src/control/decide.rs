@@ -20,7 +20,6 @@ use super::{
     },
     schema::Namespace,
 };
-use crate::files::{FileError, netwall::netwall_config, registry, relay};
 use crate::limits::{PastLimit, check_namespace_limits, check_worker_config_limits};
 use crate::shared::{
     PodKey, has_netshim, in_turn,
@@ -28,6 +27,10 @@ use crate::shared::{
         DesiredState, Manager, NamespaceStatus, Pod, PodRun, PodRunContainer, PodSpec, PodStatus,
         RestartPolicy, WorkerConfig, WorkerStatus, opening::Serves,
     },
+};
+use crate::{
+    messages::{MessageError, registry, relay},
+    netwall::netwall_config,
 };
 
 /// A change the control role is asked to store.
@@ -113,7 +116,8 @@ pub enum Removal {
     reason = "an effect is moved once, from the thread that decides it to the loop"
 )]
 pub enum ControlEffect {
-    /// Pamir's config changed, so the files made from it are written again.
+    /// Pamir's config changed, so what is made from it is made again: the
+    /// namespaces' directories, and what the registry is told.
     ConfigChanged,
     /// The worker's config changed, so it is sent to the worker.
     SendWorkerConfig,
@@ -181,9 +185,10 @@ pub enum ControlRefusal {
     /// The pod is at the last generation a pod has, which only a worker's
     /// status past every restart Pamir made gives it.
     LastGeneration { key: PodKey },
-    /// A state file could not be written from the change, such as a
-    /// namespace's registry file from two keys of one id.
-    File { file: String, reason: String },
+    /// Something that is made from the records could not be made from the
+    /// change, such as what the registry is told of a namespace with two keys
+    /// of one id.
+    Unmakeable { what: String, reason: String },
     /// A field of the config holds more than its limit takes.
     PastLimit(PastLimit),
 }
@@ -247,8 +252,8 @@ impl Display for ControlRefusal {
                  start it again",
                 key.text()
             ),
-            ControlRefusal::File { file, reason } => {
-                write!(formatter, "{file} could not be written: {reason}")
+            ControlRefusal::Unmakeable { what, reason } => {
+                write!(formatter, "{what} could not be made: {reason}")
             }
             ControlRefusal::PastLimit(past) => Display::fmt(past, formatter),
         }
@@ -504,15 +509,13 @@ fn configure(
             check_worker_config(&config, &kept)?;
             let filled = fill_worker_config(&config);
             workable(
-                || "the relay's machine file".to_owned(),
-                relay::machine_file(&filled),
+                || "what the relay is told of the machine".to_owned(),
+                relay::machine(&filled),
             )?;
-            if let Err(error) = netwall_config(&filled) {
-                return Err(ControlRefusal::File {
-                    file: "the netwall's tables".to_owned(),
-                    reason: error.to_string(),
-                });
-            }
+            workable(
+                || "the netwall's tables".to_owned(),
+                netwall_config(&filled),
+            )?;
             let held = state.worker_config();
             config.generation = held.map_or(0, |held| held.generation);
             if held.is_none_or(|held| {
@@ -554,31 +557,30 @@ fn configure(
     Ok(())
 }
 
-/// Refuses a namespace past the limits, or whose files, the registry's and the
-/// relay's, could not be worked out from it, filled in as a worker is sent
-/// it. A config that is stored is then one that every file of it can be
-/// written from.
+/// Refuses a namespace past the limits, or one that the registry or the relay
+/// could not be told of, filled in as a worker is sent it. A config that is
+/// stored is then one that every message of it can be made from.
 fn check_namespace(namespace: &Namespace) -> Result<(), ControlRefusal> {
     check_namespace_limits(namespace).map_err(ControlRefusal::PastLimit)?;
     let name = super::namespace_name(namespace);
     workable(
-        || format!("the registry's file of `{name}`"),
-        registry::namespace_file(namespace),
+        || format!("what the registry is told of `{name}`"),
+        registry::namespace(namespace),
     )?;
     workable(
-        || format!("the relay's file of `{name}`"),
-        relay::namespace_file(&fill_namespace_config(
+        || format!("what the relay is told of `{name}`"),
+        relay::namespace(&fill_namespace_config(
             &namespace.namespace_config.clone().unwrap_or_default(),
         )),
     )
 }
 
-/// Refuses a pod whose file the relay could not be given from `spec`, filled
-/// in, for any run of it. The run is a stand-in that holds what the file
-/// checks of a run: the spec's containers, and netshim's wire format where
-/// the pod has a netshim. A pair of addresses gives the file only an address,
-/// so the stand-in has none.
-fn check_pod_file(pod: &Pod, spec: &PodSpec) -> Result<(), ControlRefusal> {
+/// Refuses a pod that the relay could not be told of from `spec`, filled in,
+/// for any run of it. The run is a stand-in that holds what is checked of a
+/// run: the spec's containers, and netshim's wire format where the pod has a
+/// netshim. A pair of addresses gives only an address, so the stand-in has
+/// none.
+fn check_relay_pod(pod: &Pod, spec: &PodSpec) -> Result<(), ControlRefusal> {
     let run = PodRun {
         number: 1,
         pod_id: pod.id.clone(),
@@ -596,20 +598,27 @@ fn check_pod_file(pod: &Pod, spec: &PodSpec) -> Result<(), ControlRefusal> {
         ..PodRun::default()
     };
     workable(
-        || format!("the relay's file of the pod `{}`", PodKey::of(pod).text()),
-        relay::pod_file(pod, &run, spec, ""),
+        || {
+            format!(
+                "what the relay is told of the pod `{}`",
+                PodKey::of(pod).text()
+            )
+        },
+        relay::pod(pod, &run, spec, ""),
     )
 }
 
-/// Refuses a change where a file of it could not be worked out.
+/// Refuses a change where `what` could not be worked out from it.
 fn workable<T>(
-    file: impl FnOnce() -> String,
-    worked: Result<T, FileError>,
+    what: impl FnOnce() -> String,
+    worked: Result<T, MessageError>,
 ) -> Result<(), ControlRefusal> {
-    worked.map(drop).map_err(|error| ControlRefusal::File {
-        file: file(),
-        reason: error.to_string(),
-    })
+    worked
+        .map(drop)
+        .map_err(|error| ControlRefusal::Unmakeable {
+            what: what(),
+            reason: error.to_string(),
+        })
 }
 
 /// Holds the worker's config to the namespaces that will exist: no two
@@ -739,7 +748,7 @@ fn start(state: &ControlState, decided: &mut Decided, start: Start) -> Result<()
         created_at: Some(now),
     };
     let filled = fill_spec(&spec, namespace);
-    check_pod_file(&pod, &filled)?;
+    check_relay_pod(&pod, &filled)?;
     decided.put(ControlRecord::Pod(pod));
     decided.put(ControlRecord::PodSpec(filled));
     decided.effect(ControlEffect::SendPod {
@@ -780,7 +789,7 @@ fn restart(
         };
         let filled = fill_spec(&spec, namespace);
         pod.spec_id = spec_id;
-        check_pod_file(&pod, &filled)?;
+        check_relay_pod(&pod, &filled)?;
         decided.remove(ControlKey::PodSpec(held.spec_id.clone()));
         decided.put(ControlRecord::PodSpec(filled));
     }

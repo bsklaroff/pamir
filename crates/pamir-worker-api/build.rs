@@ -1,4 +1,6 @@
-//! Generates the worker API's Rust code from the schema under `proto/`.
+//! Generates the worker API's Rust code from the schema under `proto/`, and
+//! the hash of that schema, by which two builds tell whether they speak the
+//! same API.
 //!
 //! The schema is compiled by protox, a protobuf compiler that is a Rust
 //! library, so a build needs no `protoc` on the machine. It imports the
@@ -13,10 +15,14 @@
 //! comments.
 
 use std::{
+    env,
     error::Error,
     fs,
     path::{Path, PathBuf},
 };
+
+use prost::Message;
+use sha2::{Digest, Sha256};
 
 const PROTO_ROOT: &str = "proto";
 
@@ -34,6 +40,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     find_schema_files(Path::new(PROTO_ROOT), &mut files)?;
     files.sort();
     let descriptors = protox::compile(&files, [PROTO_ROOT, RECORDS_ROOT])?;
+    // The compiled schema holds what it imports, and its comments, so a field
+    // whose meaning changes changes the hash with the comment that says it.
+    let hash: [u8; 32] = Sha256::digest(descriptors.encode_to_vec()).into();
+    fs::write(
+        Path::new(&env::var("OUT_DIR")?).join("schema_hash.rs"),
+        format!("{hash:?}"),
+    )?;
     let (package, module) = SHARED_PACKAGE;
     tonic_prost_build::configure()
         .build_transport(false)

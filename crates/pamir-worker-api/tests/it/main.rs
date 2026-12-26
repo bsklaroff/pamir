@@ -5,8 +5,9 @@
 use std::{error::Error, fmt::Write};
 
 use insta::assert_snapshot;
+use pamir_grpc_transport::LARGEST_MESSAGE;
 use pamir_worker_api::{
-    REVISION, client,
+    SCHEMA_HASH, client,
     schema::{
         GetWorkerRequest, GetWorkerResponse, ListPodRunsRequest, ListPodRunsResponse, SyncRequest,
         SyncResponse, worker_service_server::WorkerService,
@@ -18,7 +19,6 @@ use tokio_stream::wrappers::ReceiverStream;
 use tonic::{Request, Response, Status, Streaming};
 
 mod largest;
-mod outbox;
 mod simulation;
 
 /// A worker that answers `GetWorker` with its release, and serves nothing
@@ -34,7 +34,7 @@ impl WorkerService for Answering {
         let asked = request.into_inner();
         Ok(Response::new(GetWorkerResponse {
             release: format!("worker, asked by {}", asked.release),
-            revision: REVISION,
+            schema_hash: SCHEMA_HASH.to_vec(),
             ..GetWorkerResponse::default()
         }))
     }
@@ -67,30 +67,31 @@ async fn serves_on_a_pipe() -> Result<(), Box<dyn Error>> {
     let mut seen = String::new();
     let (control_end, worker_end) = duplex(64 * 1024);
     let server = spawn(serve(worker_end, Answering));
-    let mut worker = client(control_end).await?;
+    let mut worker = client(pamir_grpc_transport::client(control_end).await?);
     let answer = worker
         .get_worker(GetWorkerRequest {
             release: "control".to_owned(),
-            revision: REVISION,
+            schema_hash: SCHEMA_HASH.to_vec(),
         })
         .await?
         .into_inner();
     writeln!(
         seen,
-        "answered: {} at revision {}",
-        answer.release, answer.revision
+        "answered: {}, of the same schema: {}",
+        answer.release,
+        answer.schema_hash == SCHEMA_HASH
     )?;
     // tonic takes messages of up to 4 MiB by default.
     let large = worker
         .get_worker(GetWorkerRequest {
-            release: "x".repeat(5 * 1024 * 1024),
-            revision: REVISION,
+            release: "x".repeat(LARGEST_MESSAGE - 1024),
+            schema_hash: SCHEMA_HASH.to_vec(),
         })
         .await?
         .into_inner();
     writeln!(
         seen,
-        "answered a call of 5 MiB with {} bytes",
+        "answered a call near the largest with {} bytes",
         large.release.len()
     )?;
     server.abort();
@@ -98,7 +99,7 @@ async fn serves_on_a_pipe() -> Result<(), Box<dyn Error>> {
     let after = worker
         .get_worker(GetWorkerRequest {
             release: "control".to_owned(),
-            revision: REVISION,
+            schema_hash: SCHEMA_HASH.to_vec(),
         })
         .await;
     writeln!(
@@ -107,8 +108,8 @@ async fn serves_on_a_pipe() -> Result<(), Box<dyn Error>> {
         after.map(|_| ()).map_err(|status| status.code())
     )?;
     assert_snapshot!(seen, @"
-    answered: worker, asked by control at revision 1
-    answered a call of 5 MiB with 5242897 bytes
+    answered: worker, asked by control, of the same schema: true
+    answered a call near the largest with 5241873 bytes
     after the server's end dropped: Err(Unknown)
     ");
     Ok(())

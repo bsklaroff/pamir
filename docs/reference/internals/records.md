@@ -6,12 +6,13 @@ the [database](database.md)'s `Records` for each role, in a module of its own:
 - `control`: the control role's schema, migrations, state, and decisions
 - `worker`: the same for the worker role
 
-Three more modules serve both roles:
+Four more modules serve both roles:
 
 - `shared`: the messages that pass between the roles, and that one or both of them store
 - `limits`: the [limits](#limits) on what a spec and the config can hold
-- `files`: functions that build the [state files](state-files.md) of the relay and the registry, and
-  the netwall's openings and denied destinations, from the records
+- `messages`: functions that build the messages of the [relay API](relay-api.md) and the
+  [registry API](registry-api.md) from the records
+- `netwall`: a function that builds the netwall's openings and denied destinations from the records
 
 The database stores the records and runs the decisions. `pamir-records` only defines them, so it
 reads no file and makes no call. `pamir-control` and `pamir-worker`, the crates of the two roles,
@@ -110,7 +111,7 @@ records are stored, such as sending a message:
 | Role | Changes | Effects |
 |---|---|---|
 | control | a change to the config, a caller's request for a pod, and what a worker reports | a message for the worker, such as a pod's removal, or an event for watchers, such as a pod's new status |
-| worker | what the control role says the worker should hold, and what the engine, the code that runs the pods' containers, finds | a message for the control role, such as a pod's status, a step for the engine, such as a run to stop, or a run's output to delete |
+| worker | what the control role says the worker should hold, and what the pod runner, the code that runs the pods' containers, finds | a message for the control role, such as a pod's status, a step for the pod runner, such as a run to stop, or a run's output to delete |
 
 ### Asked for and confirmed
 
@@ -260,9 +261,9 @@ change, or refuses it for one of these reasons:
 ## Limits
 
 Pamir limits how much a spec and the config can hold. Everything built from them then fits its own
-size limit too: the state files, the messages of the [worker API](worker-api.md), and the relay's
-answers. The control role checks the limits before it stores a spec or a config, so a value that is
-too large is refused when a caller sends it, and never fails later.
+size limit too: the messages of the [worker API](worker-api.md), the [relay API](relay-api.md), and
+the [registry API](registry-api.md). The control role checks the limits before it stores a spec or a
+config, so a value that is too large is refused when a caller sends it, and never fails later.
 
 The limits are constants in the `limits` module, the same for every namespace. These are the main
 ones:
@@ -288,7 +289,7 @@ Pamir also cuts text whose length it did not choose, such as the message that ex
 ended, to 4 KiB before it stores it.
 
 The test `the_largest_records_fit` in `pamir-worker-api` builds the largest spec and config that the
-limits allow, and checks that every file and message built from them fits.
+limits allow, and checks that every message built from them fits.
 
 ## Testing
 

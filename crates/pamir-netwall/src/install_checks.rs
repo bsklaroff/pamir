@@ -405,8 +405,7 @@ fn utc_microseconds(shown: &str) -> Option<i64> {
     Some(seconds * 1_000_000 + microsecond)
 }
 
-/// The steps install has systemd take under `/`, before it enables and starts
-/// the three units at every run.
+/// The plan of what install has systemd do under `/`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ServicePlan {
     /// Whether systemd reads the units again.
@@ -415,14 +414,150 @@ pub struct ServicePlan {
     pub restart: Vec<Service>,
 }
 
+/// One command of `systemctl` that carries a plan out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Step {
+    /// The command's arguments.
+    pub arguments: Vec<&'static str>,
+    /// The services it restarts.
+    pub restarts: Vec<Service>,
+    /// The words install says once the command is done.
+    pub done: String,
+}
+
+impl Step {
+    /// The command, as an operator would type it.
+    pub fn command(&self) -> String {
+        format!("`systemctl {}`", self.arguments.join(" "))
+    }
+}
+
+impl ServicePlan {
+    /// The commands that carry the plan out, in order, each to be run only once
+    /// the one before it has succeeded.
+    ///
+    /// pamird is restarted and started alone, and the other two only after it.
+    /// Each unit says when it is ready, so `systemctl` returns from pamird's
+    /// start once pamird is ready to tell the others what to hold, and fails
+    /// where pamird does not start. The relay and the registry then run on as
+    /// they were, and the relay goes on carrying the pods' connections. Named
+    /// in one command, all three would be stopped before pamird was started.
+    pub fn steps(&self) -> Vec<Step> {
+        let mut steps = Vec::new();
+        if self.reload {
+            steps.push(Step {
+                arguments: vec!["daemon-reload"],
+                restarts: Vec::new(),
+                done: "Reloaded systemd's units.".to_owned(),
+            });
+        }
+        if self.restart.contains(&Service::Pamird) {
+            steps.push(Step {
+                arguments: vec!["try-restart", Service::Pamird.unit()],
+                restarts: vec![Service::Pamird],
+                done: "Restarted pamird.service.".to_owned(),
+            });
+        }
+        steps.push(Step {
+            arguments: vec!["enable", "--now", Service::Pamird.unit()],
+            restarts: Vec::new(),
+            done: "pamird is enabled and running.".to_owned(),
+        });
+        let others: Vec<Service> = self
+            .restart
+            .iter()
+            .copied()
+            .filter(|service| *service != Service::Pamird)
+            .collect();
+        if !others.is_empty() {
+            let units: Vec<&str> = others.iter().map(|service| service.unit()).collect();
+            steps.push(Step {
+                done: format!("Restarted {}.", units.join(" and ")),
+                arguments: [vec!["try-restart"], units].concat(),
+                restarts: others,
+            });
+        }
+        steps.push(Step {
+            arguments: vec![
+                "enable",
+                "--now",
+                Service::Relay.unit(),
+                Service::Registry.unit(),
+            ],
+            restarts: Vec::new(),
+            done: "pamir-relay and pamir-registry are enabled and running.".to_owned(),
+        });
+        steps
+    }
+
+    /// Takes each step in order with `take`, and says what they did. It stops
+    /// at the first that fails, so where pamird does not start, the relay and
+    /// the registry are left as they were, and gives the error and how the
+    /// services then stand.
+    pub fn carry_out<E>(
+        &self,
+        mut take: impl FnMut(&Step) -> Result<(), E>,
+    ) -> Result<String, (E, String)> {
+        let mut said = Vec::new();
+        for (number, step) in self.steps().into_iter().enumerate() {
+            take(&step).map_err(|error| (error, self.stopped_at(Some(number))))?;
+            said.push(step.done);
+        }
+        Ok(said.join(" "))
+    }
+
+    /// Says how the services stand once a step failed, the one at `failed`, or
+    /// before the first where that is none: what the steps before it did, which
+    /// services its own restart may have left stopped, and which run on as they
+    /// were, with the command that restarts them.
+    pub fn stopped_at(&self, failed: Option<usize>) -> String {
+        let units = |steps: &[Step]| {
+            steps
+                .iter()
+                .flat_map(|step| &step.restarts)
+                .map(|service| service.unit())
+                .collect::<Vec<_>>()
+        };
+        let steps = self.steps();
+        let (did, left) = steps.split_at(failed.unwrap_or(0).min(steps.len()));
+        let (tried, untried) = left.split_at(left.len().min(usize::from(failed.is_some())));
+        let mut said: Vec<String> = did.iter().map(|step| step.done.clone()).collect();
+        // systemd stops a service before it starts it again.
+        let tried = units(tried);
+        if !tried.is_empty() {
+            said.push(format!(
+                "The restart failed, and may have left these stopped: {}. `systemctl status` says.",
+                tried.join(", ")
+            ));
+        }
+        said.push("Fix the error, and run install again.".to_owned());
+        // Once systemd has reloaded, a second run cannot tell that a service is
+        // due for its unit alone. pamird is not among these: its own restart
+        // is the step after the reload.
+        let reloaded = did
+            .iter()
+            .any(|step| step.arguments.first() == Some(&"daemon-reload"));
+        let untried = units(untried);
+        if reloaded && !untried.is_empty() {
+            said.push(format!(
+                "Then, unless it says that it restarted them, run `systemctl try-restart {}`. They \
+                 run on with the program and the settings they started from.",
+                untried.join(" ")
+            ));
+        }
+        said.join(" ")
+    }
+}
+
 /// Plans what systemd does under `/`, from what systemd reported of each
 /// unit and the microsecond at which a file each service reads last changed.
 /// A running service is restarted where systemd holds a stale copy of its
 /// unit, since a service started since the change still runs the copy, where
 /// a file it reads changed at or after the microsecond it started, or where
-/// systemd gave no start. The plan rests on
-/// systemd's state and the files alone, so a run after a failed one plans
-/// what that run left undone.
+/// systemd gave no start. The plan rests on systemd's state and the files
+/// alone, so a run after a failed one plans again what a changed file asks for.
+/// It does not plan again what only a stale unit asked for, since the first run
+/// had systemd reload.
 pub fn plan_services(shown: &Shown, changed: [Option<i64>; 3]) -> ServicePlan {
     let reload = shown.containerd.stale || shown.services.iter().any(|unit| unit.stale);
     let restart = Service::ALL
@@ -440,21 +575,14 @@ pub fn plan_services(shown: &Shown, changed: [Option<i64>; 3]) -> ServicePlan {
     ServicePlan { reload, restart }
 }
 
-/// The commands that carry `plan` out, make the relay's user, and enable and
-/// start the services, for an operator who runs them, in one line.
+/// The commands that make the relay's user and carry `plan` out, for an
+/// operator who runs them, in one line.
 pub fn plan_commands(plan: &ServicePlan) -> String {
-    let units = Service::ALL.map(Service::unit).join(" ");
     let mut commands = vec!["`systemd-sysusers /etc/sysusers.d/pamir.conf`".to_owned()];
-    if plan.reload {
-        commands.push("`systemctl daemon-reload`".to_owned());
-    }
-    if !plan.restart.is_empty() {
-        let restart: Vec<&str> = plan.restart.iter().map(|service| service.unit()).collect();
-        commands.push(format!("`systemctl try-restart {}`", restart.join(" ")));
-    }
-    commands.push(format!("`systemctl enable --now {units}`"));
+    commands.extend(plan.steps().iter().map(Step::command));
     format!(
-        "To start the services with the changes, run {}.",
+        "To start the services with the changes, run {}. Run each only once the one before it has \
+         succeeded: the relay and the registry are told what to hold by a pamird that runs.",
         commands.join(", then ")
     )
 }

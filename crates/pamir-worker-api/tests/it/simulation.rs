@@ -14,7 +14,7 @@
 //! - A store is lost, or put back from a copy.
 //!
 //! In half the histories, the worker has fewer blocks of host ids than there
-//! are namespaces. The stores, the streams, and the engine are stand-ins in
+//! are namespaces. The stores, the streams, and the pod runner are stand-ins in
 //! memory, so that a history of hundreds of steps takes a few milliseconds.
 //!
 //! At every step, no container runs that the records do not account for, and
@@ -32,6 +32,7 @@ use std::{
 
 use insta::assert_snapshot;
 use pamir_database::{Records, Write};
+use pamir_grpc_transport::outbox::{self, Outbox};
 use pamir_records::{
     control::{
         AllStatuses, Configuration, Control, ControlChange, ControlEffect, ControlState, Phase,
@@ -52,12 +53,9 @@ use pamir_records::{
         worker_status,
     },
 };
-use pamir_worker_api::{
-    outbox::{self, Outbox},
-    schema::{
-        Complete, DesiredPod, NamespaceRemoved, PodGone, PodRemoved,
-        sync_request::Statement as Request, sync_response::Statement as Response,
-    },
+use pamir_worker_api::schema::{
+    Complete, DesiredPod, NamespaceRemoved, PodGone, PodRemoved,
+    sync_request::Statement as Request, sync_response::Statement as Response,
 };
 use prost_types::{Duration, Timestamp};
 use tokio::select;
@@ -184,10 +182,10 @@ struct Simulation {
     /// the store's order.
     control_effects: VecDeque<Vec<ControlEffect>>,
     worker_effects: VecDeque<Vec<Effect>>,
-    /// The steps the engine has yet to finish. It finishes them in any
+    /// The steps the pod runner has yet to finish. It finishes them in any
     /// order, as steps for different pods go on at once.
-    engine: Vec<Effect>,
-    /// The ended runs whose pairs of addresses the engine has yet to free.
+    pod_runner: Vec<Effect>,
+    /// The ended runs whose pairs of addresses the pod runner has yet to free.
     freeing: Vec<u64>,
     /// The runs that have a container running.
     containers: BTreeSet<u64>,
@@ -270,7 +268,7 @@ impl Simulation {
             late: VecDeque::new(),
             control_effects: VecDeque::new(),
             worker_effects: VecDeque::new(),
-            engine: Vec::new(),
+            pod_runner: Vec::new(),
             freeing: Vec::new(),
             containers: BTreeSet::new(),
             takes_calls: true,
@@ -413,7 +411,7 @@ impl Simulation {
         true
     }
 
-    /// Counts a run that begins, and gives the engine the pair of one that
+    /// Counts a run that begins, and gives the pod runner the pair of one that
     /// ends.
     fn count_run(&mut self, run: &PodRun) {
         let before = self.worker.run(run.number);
@@ -486,7 +484,7 @@ impl Simulation {
                 | Effect::RemovePod { .. }
                 | Effect::RunDue { .. }
                 | Effect::BlockEmptied { .. }) => {
-                    self.engine.push(step);
+                    self.pod_runner.push(step);
                     continue;
                 }
                 Effect::RunRemoved { .. } | Effect::NamespaceConfigDropped { .. } => continue,
@@ -813,9 +811,9 @@ impl Simulation {
         }
     }
 
-    /// Whether the engine waits before it takes `step`: where a namespace has
-    /// no host ids, it begins another run of a pod that restarts by itself only
-    /// now and then.
+    /// Whether the pod runner waits before it takes `step`: where a namespace
+    /// has no host ids, it begins another run of a pod that restarts by itself
+    /// only now and then.
     fn waits(&self, step: &Effect) -> bool {
         if let Effect::RunDue { pod_id } = step
             && let Some(pod) = self.worker.pod(pod_id)
@@ -829,19 +827,19 @@ impl Simulation {
         false
     }
 
-    /// The engine finishes one step, or frees the pair of an ended run. It is
-    /// false where it has nothing to do. While a history is `settling`, each
+    /// The pod runner finishes one step, or frees the pair of an ended run. It
+    /// is false where it has nothing to do. While a history is `settling`, each
     /// step it takes is over at once, and it takes none that waits. A step
     /// whose change is not stored is taken again.
     fn work(&mut self, settling: bool) -> bool {
-        // The engine's changes wait for a slow disk too.
+        // The pod runner's changes wait for a slow disk too.
         if self.slow {
             return false;
         }
         let start = self.start();
         let now = self.now();
-        let mut ready: Vec<usize> = (0..self.engine.len())
-            .filter(|step| !settling || !self.waits(&self.engine[*step]))
+        let mut ready: Vec<usize> = (0..self.pod_runner.len())
+            .filter(|step| !settling || !self.waits(&self.pod_runner[*step]))
             .collect();
         let Some(step) = self.random.take(&mut ready) else {
             let Some(run) = self.random.take(&mut self.freeing) else {
@@ -852,10 +850,10 @@ impl Simulation {
             }
             return true;
         };
-        let step = self.engine.remove(step);
+        let step = self.pod_runner.remove(step);
         // A stop takes a grace period, so it is often not over yet.
         if matches!(step, Effect::StopRun { .. }) && !settling && self.random.below(5) > 0 {
-            self.engine.push(step);
+            self.pod_runner.push(step);
             return true;
         }
         let change = match step.clone() {
@@ -865,7 +863,7 @@ impl Simulation {
                     return true;
                 }
                 if self.containers.insert(run) {
-                    self.engine.push(step);
+                    self.pod_runner.push(step);
                     return true;
                 }
                 WorkerChange::RunRunning { run, now }
@@ -887,7 +885,7 @@ impl Simulation {
                     .iter()
                     .position(|run| self.worker.runs_of(&pod_id).any(|of| of.number == *run));
                 if let Some(held) = held {
-                    self.engine.push(step);
+                    self.pod_runner.push(step);
                     let run = self.freeing.remove(held);
                     if !self.hand_worker(WorkerChange::FreeAddress { run }) {
                         self.freeing.push(run);
@@ -895,7 +893,7 @@ impl Simulation {
                     return true;
                 }
                 if live_run(&self.worker, &pod_id).is_some() {
-                    self.engine.push(step);
+                    self.pod_runner.push(step);
                     return true;
                 }
                 WorkerChange::FinishRemoval { pod_id }
@@ -910,7 +908,7 @@ impl Simulation {
             | Effect::NamespaceStatusChanged { .. } => return true,
         };
         if !self.hand_worker(change) {
-            self.engine.push(step);
+            self.pod_runner.push(step);
         }
         true
     }
@@ -925,7 +923,7 @@ impl Simulation {
             .map(|run| run.number)
             .collect();
         if let Some(run) = self.random.take(&mut running) {
-            self.engine.push(Effect::StopRun {
+            self.pod_runner.push(Effect::StopRun {
                 run,
                 reason: "exited".to_owned(),
             });
@@ -949,7 +947,7 @@ impl Simulation {
         }
         self.met.restarts += 1;
         if self
-            .engine
+            .pod_runner
             .iter()
             .chain(self.worker_effects.iter().flatten())
             .any(|step| matches!(step, Effect::StopRun { .. }))
@@ -959,7 +957,7 @@ impl Simulation {
         self.stream = None;
         self.control_effects.clear();
         self.worker_effects.clear();
-        self.engine.clear();
+        self.pod_runner.clear();
         let kept = !machine && self.random.below(4) > 0;
         if !kept {
             self.containers.clear();
@@ -992,7 +990,7 @@ impl Simulation {
             .into_iter()
             .map(|pod_id| Effect::RemovePod { pod_id });
         let due = plan.due.into_iter().map(|pod_id| Effect::RunDue { pod_id });
-        self.engine
+        self.pod_runner
             .extend(stops.chain(blocks).chain(removals).chain(due));
         self.fills = fills;
     }
@@ -1276,7 +1274,7 @@ impl Simulation {
             }
             self.check_step()?;
         }
-        Err(format!("it does not settle: {:?}", self.engine))
+        Err(format!("it does not settle: {:?}", self.pod_runner))
     }
 
     /// Settles, checks, and then lets the time of everything pass that waits

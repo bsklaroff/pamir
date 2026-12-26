@@ -5,6 +5,6 @@ A small, fast, security-minded container orchestrator, written in Rust. On a nod
 carry connections. Together they start containers, watch them, and carry connections to and from
 them.
 
-The three services are stubs. `pamir install` and netshim are built. Install checks a host, writes
-the services' units and pamird's settings, and starts the services, as the
-[installer's reference](reference/installer.md) describes.
+pamird does not run pods yet, and the relay and the registry are stubs. `pamir install` and netshim
+are built. Install checks a host, writes the services' units and pamird's settings, and starts the
+services, as the [installer's reference](reference/installer.md) describes.

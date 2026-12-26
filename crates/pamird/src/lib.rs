@@ -16,29 +16,28 @@ use std::{
 };
 
 use pamir_control::{
-    files::Places,
+    directories::Places,
     role::{ControlRole, SyncError},
 };
 use pamir_database::{Database, DatabaseFailed, OpenError, Outcome, Settings};
+use pamir_grpc_transport::sync::resync;
 use pamir_netwall::{SETTINGS_PATH, Settings as NodeSettings};
 use pamir_records::{
     control::Control,
     worker::{Worker, WorkerChange},
 };
-use pamir_service_lifecycle::{Backoff, Clock};
-use pamir_state_files::paths::{LOGS, NAMESPACES, REGISTRY};
+use pamir_service_lifecycle::{
+    Clock,
+    paths::{LOGS, NAMESPACES, REGISTRY_API_SOCKET, RELAY_API_SOCKET, RUN},
+    socket::bind,
+};
 use pamir_worker::{
     directories::{DirectoryError, Ids, ids, make_directories},
     role::{Facts, WorkerRole},
 };
 use pamir_worker_api::{client, serve};
-use tokio::{
-    io::duplex,
-    select, spawn,
-    task::JoinHandle,
-    time::{Duration, Instant, sleep},
-};
-use tracing::{debug, info, warn};
+use tokio::{io::duplex, select, spawn, task::JoinHandle};
+use tracing::{debug, info};
 
 /// The control role's store.
 const CONTROL_STORE: &str = "/var/lib/pamir/control";
@@ -46,19 +45,15 @@ const CONTROL_STORE: &str = "/var/lib/pamir/control";
 /// The worker role's store.
 const WORKER_STORE: &str = "/var/lib/pamir/worker";
 
+/// The mode of the socket the relay dials, which its group may open.
+const RELAY_SOCKET_MODE: u32 = 0o660;
+
 /// The version of the wire format that this release's netshim speaks.
 const NETSHIM_WIRE_FORMAT: u32 = 1;
 
 /// The bytes the pipe between the roles holds in each direction before a
 /// writer waits.
 const PIPE_BUFFER: usize = 256 * 1024;
-
-/// The first wait before a resync, after the sync stream ends.
-const FIRST_RESYNC_WAIT: Duration = Duration::from_secs(1);
-
-/// The longest wait before a resync. A sync stream that lasted longer than
-/// this was well, and the waits start again from the first.
-const LONGEST_RESYNC_WAIT: Duration = Duration::from_secs(60);
 
 /// The reason pamird ended.
 #[derive(Debug)]
@@ -72,14 +67,17 @@ pub enum PamirdError {
     /// The settings of `pamird.conf` could not be read, or the worker role
     /// refused to apply them.
     Settings(String),
-    /// The relay's user and group could not be read.
+    /// The relay's group could not be read.
     Owners(String),
     /// The runtime directories could not be made.
     Directories(DirectoryError),
+    /// The socket that the relay dials could not be bound.
+    RelaySocket(io::Error),
     /// The pipe between the roles could not be joined.
     Pipe(hyper::Error),
-    /// The roles can sync no more: the worker role speaks another revision,
-    /// or the pipe between them is gone.
+    /// The roles can sync no more: the worker role was built with another
+    /// schema of the worker API, the registry's socket could not be bound, or
+    /// the pipe between them is gone.
     Sync(Option<SyncError>),
     /// The task that syncs with the worker role ended without an answer,
     /// such as by a panic.
@@ -98,6 +96,12 @@ impl Display for PamirdError {
                 formatter.write_str(reason)
             }
             PamirdError::Directories(error) => Display::fmt(error, formatter),
+            PamirdError::RelaySocket(error) => {
+                write!(
+                    formatter,
+                    "`{RELAY_API_SOCKET}` could not be bound: {error}"
+                )
+            }
             PamirdError::Pipe(error) => write!(formatter, "the roles' pipe failed: {error}"),
             PamirdError::Sync(Some(error)) => {
                 write!(formatter, "the roles can sync no more: {error}")
@@ -122,16 +126,18 @@ impl Error for PamirdError {}
 /// sync stream after each one ends.
 pub struct Joined {
     serving: JoinHandle<Result<(), hyper::Error>>,
-    syncing: JoinHandle<SyncError>,
+    syncing: JoinHandle<Option<SyncError>>,
 }
 
 impl Joined {
-    /// Resolves when the roles can sync no more, with why: the pipe is gone,
-    /// or the worker role speaks another revision.
+    /// Resolves when the roles can sync no more, with the reason.
     pub async fn ended(&mut self) -> PamirdError {
         select! {
+            // The syncing drops its end of the pipe as it ends, which ends the
+            // serving too, so the one that knows the reason is looked at first.
+            biased;
             ended = &mut self.syncing => match ended {
-                Ok(error) => PamirdError::Sync(Some(error)),
+                Ok(ended) => PamirdError::Sync(ended),
                 Err(error) => PamirdError::SyncTask(error.to_string()),
             },
             _ = &mut self.serving => PamirdError::Sync(None),
@@ -148,32 +154,31 @@ impl Drop for Joined {
 
 /// Joins the roles by an in-memory pipe: the worker role serves the worker
 /// API on one end, and the control role syncs with it through a client of
-/// the other, as it would with a worker on another machine. When the sync
+/// the other, as it would with a worker on another node. When the sync
 /// stream ends, as when a change is not stored, a resync follows after a
 /// pause, and says everything again.
 pub async fn join(control: ControlRole, worker: WorkerRole) -> Result<Joined, hyper::Error> {
     let (control_end, worker_end) = duplex(PIPE_BUFFER);
     let serving = spawn(serve(worker_end, worker));
-    let worker = client(control_end).await?;
+    let pipe = pamir_grpc_transport::client(control_end).await?;
     let syncing = spawn(async move {
-        let mut backoff = Backoff::new(FIRST_RESYNC_WAIT, LONGEST_RESYNC_WAIT);
-        loop {
-            let opened = Instant::now();
-            let ended = control.sync(worker.clone()).await;
-            let next = backoff.failed_after(opened.elapsed());
-            match ended {
-                Err(error @ SyncError::Revision { .. }) => return error,
-                Ok(()) => warn!(
-                    "the sync stream with the worker role ended; resyncing in {} s",
-                    next.as_secs()
-                ),
-                Err(error) => warn!(
-                    "the sync stream with the worker role ended: {error}; resyncing in {} s",
-                    next.as_secs()
-                ),
-            }
-            sleep(next).await;
-        }
+        let worker = client(pipe.clone());
+        resync(
+            &pipe,
+            "the worker role",
+            || {
+                let (control, worker) = (control.clone(), worker.clone());
+                async move { control.sync(worker).await }
+            },
+            |error| match error {
+                SyncError::Schema { .. } | SyncError::RegistrySocket { .. } => true,
+                SyncError::Call(_)
+                | SyncError::Cut
+                | SyncError::Behind(_)
+                | SyncError::NotStored(_) => false,
+            },
+        )
+        .await
     });
     Ok(Joined { serving, syncing })
 }
@@ -216,11 +221,9 @@ async fn apply_settings(worker: &WorkerRole) -> Result<(), PamirdError> {
 
 /// The numbers of the users and groups that own what pamird makes.
 fn owners() -> Result<Ids, PamirdError> {
-    let read = |path: &str| {
-        fs::read_to_string(path).map_err(|error| PamirdError::Owners(format!("`{path}`: {error}")))
-    };
-    ids(&read("/etc/passwd")?, &read("/etc/group")?)
-        .map_err(|error| PamirdError::Owners(error.to_string()))
+    let group = fs::read_to_string("/etc/group")
+        .map_err(|error| PamirdError::Owners(format!("`/etc/group`: {error}")))?;
+    ids(&group).map_err(|error| PamirdError::Owners(error.to_string()))
 }
 
 /// Runs pamird until it is asked to stop.
@@ -228,6 +231,10 @@ pub fn run() -> ExitCode {
     pamir_service_lifecycle::run(|service| async move {
         info!(version = env!("CARGO_PKG_VERSION"), "started");
         let owners = owners()?;
+        // `/run` is emptied at every boot, and nothing but pamird makes this
+        // directory in it, so a start that finds none is the first since the
+        // machine started.
+        let machine_restarted = !Path::new(RUN).exists();
         make_directories(Path::new("/"), owners).map_err(PamirdError::Directories)?;
         let (control_store, _) =
             Database::<Control>::open(&service, "control-db", Settings::new(CONTROL_STORE))
@@ -256,20 +263,30 @@ pub fn run() -> ExitCode {
             control_store,
             clock,
             Places {
-                registry: REGISTRY.into(),
+                registry_socket: REGISTRY_API_SOCKET.into(),
                 namespaces: NAMESPACES.into(),
                 socket_user: owners.root_user,
                 socket_group: owners.relay_group,
             },
             env!("CARGO_PKG_VERSION").to_owned(),
         );
-        control.write_config_files();
+        control.make_directories();
+        if !machine_restarted {
+            worker.tell_relay_of_running_runs();
+        }
+        let relay = bind(
+            Path::new(RELAY_API_SOCKET),
+            RELAY_SOCKET_MODE,
+            Some(owners.relay_group),
+        )
+        .map_err(PamirdError::RelaySocket)?;
+        spawn(worker.clone().keep_relay(relay));
         spawn(worker.clone().sweep_runs());
-        spawn(control.clone().keep_files());
+        spawn(control.clone().keep_directories());
         spawn(async move {
-            // The engine that takes these steps is not built yet.
+            // The pod runner that takes these steps is not built yet.
             while let Some(step) = steps.recv().await {
-                debug!(?step, "a step for the engine");
+                debug!(?step, "a step for the pod runner");
             }
         });
         let mut joined = join(control.clone(), worker.clone())

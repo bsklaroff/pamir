@@ -168,12 +168,12 @@ fn stopped(pod_id: &str, generation: u64, last: Option<PodRunState>) -> PodStatu
 /// rises only where the part a worker is sent changes, a namespace that keeps
 /// its id through a change and takes another where it is made again, and each
 /// refusal leaving nothing of its change: a host path prefix that is not a host
-/// path, a caller with no manager, and a config whose registry or relay files
-/// could not be written, such as two keys of one id, a resolver that is not
-/// an address, a published port with no port, or an opening to no address,
-/// among them, and a config past the limits: more registry keys, network
-/// modes, or published ports than are taken, and a key's id with a character
-/// JSON escapes.
+/// path, a caller with no manager, and a config of which a message to the
+/// registry or the relay could not be made, such as two keys of one id, a
+/// resolver that is not an address, a published port with no port, or an
+/// opening to no address, among them, and a config past the limits: more
+/// registry keys, network modes, or published ports than are taken, and a key's
+/// id that is not ASCII.
 #[test]
 fn changes_the_config() -> Result<(), Box<dyn Error>> {
     let mut state = ControlState::default();
@@ -266,9 +266,9 @@ fn changes_the_config() -> Result<(), Box<dyn Error>> {
             public_key: "-----BEGIN PUBLIC KEY-----".to_owned(),
         })
         .collect();
-    let mut quoted = namespace("quoted");
-    quoted.registry_keys = vec![RegistryKey {
-        id: "a\"b".to_owned(),
+    let mut accented = namespace("accented");
+    accented.registry_keys = vec![RegistryKey {
+        id: "a\u{e9}b".to_owned(),
         public_key: "-----BEGIN PUBLIC KEY-----".to_owned(),
     }];
     let mut moded = namespace("moded");
@@ -436,9 +436,9 @@ fn changes_the_config() -> Result<(), Box<dyn Error>> {
             },
         ),
         (
-            "a key's id with a quote",
+            "a key's id that is not ASCII",
             Configuration {
-                namespaces: vec![quoted],
+                namespaces: vec![accented],
                 ..Configuration::default()
             },
         ),
@@ -550,14 +550,14 @@ fn changes_the_config() -> Result<(), Box<dyn Error>> {
     a time to keep runs below zero: refused: `namespace_config.ended_run_retention`: it is -1 s and 0 ns, and a duration is from 0 to 315576000000 s, with fewer than 1,000,000,000 ns
     a host path prefix that climbs out: refused: `/srv/../etc`: a host path is absolute, of at most 4095 bytes with no NUL, and no part of it is empty, `.`, or `..`
     a caller with no manager: refused: `namespace_config.registry_callers.manager` is not set
-    two registry keys of one id: refused: the registry's file of `keyed` could not be written: `keys` holds `k` twice
+    two registry keys of one id: refused: what the registry is told of `keyed` could not be made: two of the `keys` have the id "k"
     more registry keys than are taken: refused: `registry_keys`: it holds 33 items, and at most 32 are taken
-    a key's id with a quote: refused: `registry_keys[a"b].id`: a key's id holds printable ASCII but `"` and `\`
+    a key's id that is not ASCII: refused: `registry_keys[aéb].id`: a key's id holds printable ASCII
     more network modes than are taken: refused: `tenant_limits.network_modes`: it holds 65 items, and at most 64 are taken
     more published ports than are taken: refused: `published_ports`: it holds 1025 items, and at most 1024 are taken
-    an opening to no address: refused: the netwall's tables could not be written: `openings.destination`: `not an address`: `not an address` is not an IPv4 address or prefix
-    a resolver that is not an address: refused: the relay's file of `resolving` could not be written: `resolvers`: `dns.example`: invalid IP address syntax
-    a published port with no port: refused: the relay's machine file could not be written: `published_ports.port`: 0 is no port
+    an opening to no address: refused: the netwall's tables could not be made: `openings.destination`: `not an address`: `not an address` is not an IPv4 address or prefix
+    a resolver that is not an address: refused: what the relay is told of `resolving` could not be made: `resolvers`: `dns.example`: invalid IP address syntax
+    a published port with no port: refused: what the relay is told of the machine could not be made: `published_ports.port`: 0 is no port
     a namespace named twice: refused: the change names the namespace `edge` twice
     a namespace a port leads into, removed: refused: the opening `dns` names the namespace `shop`, and after this change no namespace has that name
     a namespace removed, and another made: stored 2 writes: [SendNamespaceConfig { namespace: "cache" }, SendNamespaceRemoved { namespace: "edge" }, ConfigChanged]
@@ -1338,14 +1338,14 @@ fn follows_the_rule_for_what_a_worker_lost() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// A start whose spec the relay's pod file refuses is refused, since the
-/// control role builds the file of a spec it accepts, as the worker will: a
+/// A start whose spec the relay API refuses is refused, since the control role
+/// builds the message of a spec it accepts, as the worker will: a
 /// container of netshim's name, two of one name, a listener or caller left
 /// unset, and an upstream or egress proxy that leads to the pod itself or to
 /// no pod. A restart with another spec is held to the same rules, and to the
 /// limits of a tenant's.
 #[test]
-fn refuses_a_pod_whose_file_the_relay_refuses() -> Result<(), Box<dyn Error>> {
+fn refuses_a_pod_that_the_relay_api_refuses() -> Result<(), Box<dyn Error>> {
     let mut state = ControlState::default();
     let mut seen = String::new();
     hand(
@@ -1494,19 +1494,19 @@ fn refuses_a_pod_whose_file_the_relay_refuses() -> Result<(), Box<dyn Error>> {
         writeln!(seen, "{label}: {}", hand(&mut state.clone(), restart))?;
     }
     assert_snapshot!(seen, @"
-    two containers with one name: refused: the relay's file of the pod `shop.api` could not be written: `containers` holds `app` twice
+    two containers with one name: refused: what the relay is told of the pod `shop.api` could not be made: `containers` holds `app` twice
     netshim's name: refused: the spec is refused: `containers[netshim].name`: the name is reserved for Pamir's own use
-    a listener and an upstream with one name: refused: the relay's file of the pod `shop.api` could not be written: `listeners and upstreams` holds `web` twice
-    a listener at a port past the last: refused: the relay's file of the pod `shop.api` could not be written: `listeners.port`: 70000 is no port
-    a listener with no form: refused: the relay's file of the pod `shop.api` could not be written: `listeners.form`: the listener `web` names no form
-    a caller with no manager: refused: the relay's file of the pod `shop.api` could not be written: `manager`: it is not given
-    a caller that names no pod: refused: the relay's file of the pod `shop.api` could not be written: `callers.who`: a caller list's entry names no pod
-    a caller listed twice: refused: the relay's file of the pod `shop.api` could not be written: `callers` holds `the tenant pod client` twice
-    an upstream with no destination: refused: the relay's file of the pod `shop.api` could not be written: `upstreams.to`: the upstream `api` names no destination
-    an upstream to no socket: refused: the relay's file of the pod `shop.api` could not be written: `upstreams.namespace_socket`: 0 is no namespace's socket
-    an upstream to the pod itself: refused: the relay's file of the pod `shop.api` could not be written: a pod's egress proxy or upstream leads to the pod itself
-    an egress proxy whose pod is no name: refused: the relay's file of the pod `shop.api` could not be written: `pod_listener.pod`: `Not A Name`: a name of this kind has 1 to 63 lowercase letters, digits, and `-`, and begins and ends with a letter or a digit
-    a restart with two listeners of one name: refused: the relay's file of the pod `shop.web` could not be written: `listeners` holds `web` twice
+    a listener and an upstream with one name: refused: what the relay is told of the pod `shop.api` could not be made: `listeners and upstreams` holds `web` twice
+    a listener at a port past the last: refused: what the relay is told of the pod `shop.api` could not be made: `listeners.port`: 70000 is no port
+    a listener with no form: refused: what the relay is told of the pod `shop.api` could not be made: `listeners.form`: the listener `web` names no form
+    a caller with no manager: refused: what the relay is told of the pod `shop.api` could not be made: `manager`: it is not given
+    a caller that names no pod: refused: what the relay is told of the pod `shop.api` could not be made: `callers.who`: a caller list's entry names no pod
+    a caller listed twice: refused: what the relay is told of the pod `shop.api` could not be made: `callers` holds `the tenant pod client` twice
+    an upstream with no destination: refused: what the relay is told of the pod `shop.api` could not be made: `upstreams.to`: the upstream `api` names no destination
+    an upstream to no socket: refused: what the relay is told of the pod `shop.api` could not be made: `upstreams.namespace_socket`: 0 is no namespace's socket
+    an upstream to the pod itself: refused: what the relay is told of the pod `shop.api` could not be made: a pod's egress proxy or upstream leads to the pod itself
+    an egress proxy whose pod is no name: refused: what the relay is told of the pod `shop.api` could not be made: `pod_listener.pod`: `Not A Name`: a name of this kind has 1 to 63 lowercase letters, digits, and `-`, and begins and ends with a letter or a digit
+    a restart with two listeners of one name: refused: what the relay is told of the pod `shop.web` could not be made: `listeners` holds `web` twice
     a tenant's restart as the host's users: refused: the spec is refused: `host_users`: only an operator pod may set it
     ");
     Ok(())
@@ -2327,26 +2327,26 @@ fn refuses_what_a_caller_leaves_out() -> Result<(), Box<dyn Error>> {
     spec with a mount's source left out: refused: the spec is refused: `containers[app].mounts.source`: a mount must name its source
     spec with a host path's path left out: refused: the spec is refused: `containers[app].mounts.host_path.path`: ``: a host path is absolute, of at most 4095 bytes with no NUL, and no part of it is empty, `.`, or `..`
     spec with scratch space's size left out: refused: the spec is refused: `containers[app].mounts.scratch.size_bytes`: it is 0, and at least 1 is taken
-    spec with a listener's name left out: refused: the relay's file of the pod `shop.web` could not be written: `listeners.name`: ``: a name of this kind has 1 to 29 lowercase letters, digits, and `-`, and begins and ends with a letter or a digit
-    spec with a listener's form left out: refused: the relay's file of the pod `shop.web` could not be written: `listeners.form`: the listener `web` names no form
-    spec with a caller's manager left out: refused: the relay's file of the pod `shop.web` could not be written: `manager`: it is not given
-    spec with a caller's pods left out: refused: the relay's file of the pod `shop.web` could not be written: `callers.who`: a caller list's entry names no pod
-    spec with an upstream's name left out: refused: the relay's file of the pod `shop.web` could not be written: `upstreams.name`: ``: a name of this kind has 1 to 29 lowercase letters, digits, and `-`, and begins and ends with a letter or a digit
-    spec with an upstream's destination left out: refused: the relay's file of the pod `shop.web` could not be written: `upstreams.to`: the upstream `store` names no destination
-    spec with an upstream's pod and listener left out: refused: the relay's file of the pod `shop.web` could not be written: `pod_listener.pod`: ``: a name of this kind has 1 to 63 lowercase letters, digits, and `-`, and begins and ends with a letter or a digit
+    spec with a listener's name left out: refused: what the relay is told of the pod `shop.web` could not be made: `listeners.name`: ``: a name of this kind has 1 to 29 lowercase letters, digits, and `-`, and begins and ends with a letter or a digit
+    spec with a listener's form left out: refused: what the relay is told of the pod `shop.web` could not be made: `listeners.form`: the listener `web` names no form
+    spec with a caller's manager left out: refused: what the relay is told of the pod `shop.web` could not be made: `manager`: it is not given
+    spec with a caller's pods left out: refused: what the relay is told of the pod `shop.web` could not be made: `callers.who`: a caller list's entry names no pod
+    spec with an upstream's name left out: refused: what the relay is told of the pod `shop.web` could not be made: `upstreams.name`: ``: a name of this kind has 1 to 29 lowercase letters, digits, and `-`, and begins and ends with a letter or a digit
+    spec with an upstream's destination left out: refused: what the relay is told of the pod `shop.web` could not be made: `upstreams.to`: the upstream `store` names no destination
+    spec with an upstream's pod and listener left out: refused: what the relay is told of the pod `shop.web` could not be made: `pod_listener.pod`: ``: a name of this kind has 1 to 63 lowercase letters, digits, and `-`, and begins and ends with a letter or a digit
     config with nothing left out: stored 2 writes: [SendNamespaceConfig { namespace: "shop" }, SendWorkerConfig, ConfigChanged]
-    config with a registry key's id left out: refused: the registry's file of `shop` could not be written: a key's id is text with no control character, and its key is text with no NUL
-    config with a registry key left out: refused: the registry's file of `shop` could not be written: a key's id is text with no control character, and its key is text with no NUL
+    config with a registry key's id left out: refused: what the registry is told of `shop` could not be made: a key's id is not empty and holds no control character, and its key is not empty and holds no NUL
+    config with a registry key left out: refused: what the registry is told of `shop` could not be made: a key's id is not empty and holds no control character, and its key is not empty and holds no NUL
     config with a workload user's uid left out: refused: `namespace_config.workload_user.uid` is not set
     config with a workload user's gid left out: refused: `namespace_config.workload_user.gid` is not set
     config with a workload user's host uid left out: refused: the workload user of `shop` is the host's root: name another host uid and gid
     config with a workload user's host gid left out: refused: the workload user of `shop` is the host's root: name another host uid and gid
     config with an opening's name left out: refused: `openings.name` is not set
     config with an opening's pods left out: refused: the opening `dns` names no destination
-    config with an opening's destination left out: refused: the netwall's tables could not be written: `openings.destination`: ``: `` is not an IPv4 address or prefix
-    config with an opening's port left out: refused: the netwall's tables could not be written: `openings.port`: 0 is no port
-    config with a published port's address left out: refused: the relay's machine file could not be written: `published_ports.address`: ``: invalid IPv4 address syntax
-    config with a published port's number left out: refused: the relay's machine file could not be written: `published_ports.port`: 0 is no port
+    config with an opening's destination left out: refused: the netwall's tables could not be made: `openings.destination`: ``: `` is not an IPv4 address or prefix
+    config with an opening's port left out: refused: the netwall's tables could not be made: `openings.port`: 0 is no port
+    config with a published port's address left out: refused: what the relay is told of the machine could not be made: `published_ports.address`: ``: invalid IPv4 address syntax
+    config with a published port's number left out: refused: what the relay is told of the machine could not be made: `published_ports.port`: 0 is no port
     config with a published port's namespace left out: refused: the published port 0.0.0.0:80 names the namespace ``, and after this change no namespace has that name
     config with a published port's destination left out: refused: the published port 0.0.0.0:80 names no destination
     "#);
@@ -2577,7 +2577,7 @@ async fn keeps_its_records_in_a_store() -> Result<(), Box<dyn Error>> {
     drop(database);
     threads.finish().await;
     assert_snapshot!(seen, @r#"
-    Opened { found: 2 }
+    Opened { found: 3 }
     the same after an open: true
     worker status true, namespace statuses ["shop"]
     namespace shop shop-id generation 1

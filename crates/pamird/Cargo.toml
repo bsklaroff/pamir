@@ -14,10 +14,10 @@ workspace = true
 hyper.workspace = true
 pamir-control.workspace = true
 pamir-database.workspace = true
+pamir-grpc-transport.workspace = true
 pamir-netwall.workspace = true
 pamir-records.workspace = true
 pamir-service-lifecycle.workspace = true
-pamir-state-files.workspace = true
 pamir-worker.workspace = true
 pamir-worker-api.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time"] }
@@ -26,8 +26,12 @@ tracing.workspace = true
 [dev-dependencies]
 insta.workspace = true
 pamir-database = { workspace = true, features = ["test-disk"] }
+pamir-registry-api.workspace = true
+pamir-relay-api.workspace = true
 pamir-service-lifecycle = { workspace = true, features = ["test-threads"] }
 prost-types.workspace = true
 rustix = { workspace = true, features = ["process"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+tokio-stream.workspace = true
+tonic.workspace = true

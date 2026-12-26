@@ -35,7 +35,7 @@ pub use host_reconciler::{
 };
 pub use install_checks::{
     Decision, Device, DropChain, Facts, Firewall, NamedIds, Pamir0, Program, Requested, Service,
-    ServicePlan, Shown, UnitState, decide, drop_chains, listed_ids, pamir0, plan_commands,
+    ServicePlan, Shown, Step, UnitState, decide, drop_chains, listed_ids, pamir0, plan_commands,
     plan_services, primary_gids, subordinate_ids, taking, units_shown,
 };
 pub use namespace::{

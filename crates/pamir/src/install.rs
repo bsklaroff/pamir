@@ -3,8 +3,8 @@
 //! is all a release ships. Beside them it writes the node's own settings, the
 //! relay's user, and systemd drop-in files for containerd and the relay. Then
 //! it has systemd take what it wrote: it reloads the units, restarts each
-//! running service due a restart, and enables and starts the units. It runs
-//! again during every upgrade, keeping the settings it finds.
+//! running service due a restart, pamird first, and enables and starts the
+//! units. It runs again during every upgrade, keeping the settings it finds.
 //!
 //! The units name the program as `/usr/local/bin/pamir`, so under `/` install
 //! refuses to run from anywhere else.
@@ -27,13 +27,13 @@ use std::{
     process::{Command, ExitCode, Stdio},
 };
 
+use pamir_identifiers::RELAY_USER;
 use pamir_netwall::{
     Decision, Facts, Family, NETWALL_PIN, NetlinkError, Program, Requested, SETTINGS_PATH, Service,
-    ServicePlan, Settings, Shown, Socket, count_pod_veths, decide, drop_chains, in_namespace,
-    listed_ids, pamir0, plan_commands, plan_services, primary_gids, read_device, read_host,
-    subordinate_ids, units_shown,
+    Settings, Shown, Socket, count_pod_veths, decide, drop_chains, in_namespace, listed_ids,
+    pamir0, plan_commands, plan_services, primary_gids, read_device, read_host, subordinate_ids,
+    units_shown,
 };
-use pamir_state_files::RELAY_USER;
 use rustix::{
     fs::{
         AtFlags, CWD, FileType, FlockOperation, Mode, OFlags, ResolveFlags, Stat, fchmod, flock,
@@ -200,14 +200,22 @@ pub(crate) fn run(root: &Path, requested: &Requested, start: bool) -> ExitCode {
         }
     };
     let plan = plan_services(&shown, Service::ALL.map(changed_at));
-    match carry_out(&plan) {
+    let carried_out = make_users(Path::new("/"))
+        .map_err(|error| (error, plan.stopped_at(None)))
+        .and_then(|()| {
+            plan.carry_out(|step| {
+                let arguments: Vec<OsString> = step.arguments.iter().map(OsString::from).collect();
+                tool("systemctl", &arguments, "").map(drop)
+            })
+        });
+    match carried_out {
         Ok(done) => {
-            eprintln!("Installed. {done}");
+            eprintln!("Installed. Made the relay's user. {done}");
             ExitCode::SUCCESS
         }
-        Err(error) => {
+        Err((error, stopped)) => {
             eprintln!("error: {error}");
-            eprintln!("The files are written. {}", plan_commands(&plan));
+            eprintln!("The files are written. {stopped}");
             ExitCode::FAILURE
         }
     }
@@ -298,34 +306,6 @@ fn changed_at(service: Service) -> Option<i64> {
 /// Whether two files' metadata are of one file.
 fn same_file(one: &fs::Metadata, other: &fs::Metadata) -> bool {
     (one.dev(), one.ino()) == (other.dev(), other.ino())
-}
-
-/// Has systemd make the relay's user, carry `plan` out, and then enable and
-/// start the units, and says what it did. A restart comes before the start,
-/// so that a service the start begins is not restarted at once.
-fn carry_out(plan: &ServicePlan) -> Result<String, String> {
-    make_users(Path::new("/"))?;
-    let mut done = vec!["Made the relay's user.".to_owned()];
-    if plan.reload {
-        tool("systemctl", &["daemon-reload".into()], "")?;
-        done.push("Reloaded systemd's units.".to_owned());
-    }
-    if !plan.restart.is_empty() {
-        let mut arguments = vec![OsString::from("try-restart")];
-        arguments.extend(
-            plan.restart
-                .iter()
-                .map(|service| OsString::from(service.unit())),
-        );
-        tool("systemctl", &arguments, "")?;
-        let restarted: Vec<&str> = plan.restart.iter().map(|service| service.unit()).collect();
-        done.push(format!("Restarted {}.", restarted.join(" ")));
-    }
-    let mut arguments = vec![OsString::from("enable"), "--now".into()];
-    arguments.extend(Service::ALL.map(|service| OsString::from(service.unit())));
-    tool("systemctl", &arguments, "")?;
-    done.push("pamird, pamir-relay, and pamir-registry are enabled and running.".to_owned());
-    Ok(done.join(" "))
 }
 
 /// The relay's user and its group, as the file under `/etc/sysusers.d`

@@ -4,7 +4,9 @@
 //!
 //! Pamir puts a name of the first kind into file paths, so it must be a DNS
 //! label. A label has no `/` and no `.`, so it cannot lead out of its
-//! directory. See `docs/reference/internals/identifiers.md`.
+//! directory. Beside these are a run of a pod, which Pamir numbers, and the
+//! names of the files that pamird and its services find each other's things
+//! by. See `docs/reference/internals/identifiers.md`.
 
 use std::{
     error::Error,
@@ -12,6 +14,10 @@ use std::{
     path::Path,
     str::FromStr,
 };
+
+mod run;
+
+pub use run::{NamespaceSocket, Printer, RELAY_USER, Run, RunNumber, RunNumberError, Stream};
 
 // A program in a pod opens `/run/pod/<upstream>/<pod>.sock`. A unix socket's
 // path holds 107 bytes, and the longest names fill it exactly.
